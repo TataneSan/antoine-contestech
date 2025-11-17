@@ -1,0 +1,258 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+import { StepRail } from '@/components/StepRail'
+import { VennJoin } from '@/components/VennJoin'
+import { JoinBuilder } from '@/components/JoinBuilder'
+
+# JOIN
+
+Combiner des lignes de plusieurs tables par des clés correspondantes. Le choix du type de jointure contrôle quelles lignes sont conservées et comment les absences sont représentées (NULL). Savoir anticiper la cardinalité évite les doublons et les « explosions » de lignes.
+
+> Objectifs d’apprentissage
+>
+> - Choisir le bon type de jointure (INNER/LEFT/RIGHT/FULL) selon le besoin.
+> - Anticiper la multiplication de lignes et positionner les agrégations au bon endroit.
+> - Reconnaître quand utiliser `EXISTS/NOT EXISTS` (semi/anti‑join) pour des filtres.
+
+Types principaux: `INNER`, `LEFT`, `RIGHT` (pas dans SQLite), `FULL` (via UNION).
+
+Mental model (table de gauche L, table de droite R):
+
+```
+INNER:  L ∩ R   → seulement les correspondances
+LEFT:   L ⟕ R   → tout L, R quand match sinon NULLs
+RIGHT:  L ⟖ R   → tout R (équivalent à LEFT en inversant)
+FULL:   L ⟗ R   → tout L ∪ tout R, NULLs quand pas de match
+```
+
+```sql
+create table orders(id int, user_id int, amount real);
+insert into orders values (1,1,19.9),(2,1,5.0),(3,2,12.0);
+
+-- INNER JOIN: ne garde que les correspondances
+select u.name, o.amount
+from users u
+join orders o on o.user_id = u.id;
+
+-- LEFT JOIN: garde tout à gauche, NULL si pas de match
+select u.name, o.amount
+from users u
+left join orders o on o.user_id = u.id;
+```
+
+## Animation: choisir la jointure
+
+<StepRail
+  steps={[
+    { title: 'INNER', caption: 'Garder seulement les correspondances' },
+    { title: 'LEFT', caption: 'Tout L ; NULL quand pas de match R' },
+    { title: 'RIGHT', caption: 'Tout R (équivalent LEFT en inversant)' },
+    { title: 'FULL', caption: 'Tout L ∪ tout R (NULL si absent)' },
+    { title: 'EXISTS/NOT EXISTS', caption: 'Filtrer sur l’existence sans dupliquer' },
+  ]}
+  active={0}
+/>
+
+## Visualisation Venn (interactive)
+
+<VennJoin leftLabel="Users (L)" rightLabel="Orders (R)" />
+
+## Générateur de requêtes
+
+<JoinBuilder />
+
+## Choisir le bon pattern
+
+- INNER JOIN: quand on veut uniquement les correspondances (ex.: commandes avec utilisateur existant). Idéal si la clé étrangère est obligatoire.
+- LEFT JOIN: quand on veut conserver la table de gauche même sans correspondance (ex.: montrer tous les utilisateurs, avec total de commandes éventuellement NULL).
+- EXISTS/NOT EXISTS: pour filtrer l’existence/absence sans dupliquer les lignes. Préférer à un `JOIN` + `GROUP BY` quand seul le test d’existence compte (semi/anti‑join).
+- IN vs EXISTS: sur des sous‑ensembles petits et scalaires, `IN` est lisible; pour des corrélations complexes, `EXISTS` est plus expressif.
+
+<Callout type="warning" title="Doublons et cartésiens">
+  Oublier la clause <code>ON</code> (ou utiliser un prédicat trop large) produit un produit cartésien. Ajoutez des contraintes de jointure précises et validez la cardinalité attendue.
+</Callout>
+
+<Callout type="info" title="Filtrer la table droite en LEFT JOIN">
+  Avec un LEFT JOIN, mettre une condition sur la table de droite dans <code>WHERE</code> supprime les lignes sans correspondance (et transforme l’effet en INNER JOIN). Placez plutôt le prédicat dans <code>ON</code> pour conserver les lignes de gauche non appariées.
+</Callout>
+
+<Callout type="info" title="Index et FKs">
+  Un index sur la clé étrangère (<code>orders.user_id</code>) accélère les jointures et les suppressions en cascade. Côté « one », indexer la clé primaire suffit; côté « many », indexer la FK évite des scans.
+</Callout>
+
+## Playground
+
+<EditorPlayground
+  language="sql"
+  initialCode={`create table orders(id int, user_id int, amount real);
+insert into orders values (1,1,19.9),(2,1,5.0),(3,2,12.0);
+select u.name, o.amount from users u join orders o on o.user_id = u.id;`}
+/>
+
+## Mini‑exercice: LEFT JOIN et prédicats
+
+Écrivez deux requêtes qui listent les utilisateurs et leurs dernières commandes uniquement si amount ≥ 50.
+
+1) Dans `WHERE` (et constatez que les utilisateurs sans commande disparaissent → effet INNER).
+2) Dans `ON` (les utilisateurs sans commande restent, colonnes d’`orders` à NULL).
+
+Expliquez la différence de cardinalité et de sémantique.
+
+## Exercice : Trouver les utilisateurs sans commandes
+
+Créez une requête qui affiche les utilisateurs qui n'ont passé aucune commande, en utilisant une jointure.
+
+### Instructions
+
+1. Utilisez les mêmes tables que dans l'exemple :
+   - `users(id, name)`
+   - `orders(id, user_id, amount)`
+2. Utilisez une jointure appropriée pour trouver les utilisateurs sans commandes.
+3. Pensez à la différence entre INNER JOIN et LEFT JOIN.
+
+### Exemple de requête
+
+```sql
+-- Création des tables de démonstration
+create table users(id int, name text);
+create table orders(id int, user_id int, amount real);
+
+-- Insertion de données
+insert into users values (1, 'Alice'), (2, 'Bob'), (3, 'Charlie');
+insert into orders values (1, 1, 100.0), (2, 1, 50.0);
+
+-- Requête pour trouver les utilisateurs sans commandes
+select u.name
+from users u
+left join orders o on u.id = o.user_id
+where o.user_id is null;
+```
+
+<EditorPlayground
+  language="sql"
+  initialCode={`-- Création des tables de démonstration
+create table users(id int, name text);
+create table orders(id int, user_id int, amount real);
+
+-- Insertion de données
+insert into users values (1, 'Alice'), (2, 'Bob'), (3, 'Charlie');
+insert into orders values (1, 1, 100.0), (2, 1, 50.0);
+
+-- Requête pour trouver les utilisateurs sans commandes
+select u.name
+from users u
+left join orders o on u.id = o.user_id
+where o.user_id is null;`}
+/>
+
+## Pièges courants
+
+<Callout type="warning" title="Multiplication de lignes">
+  Les jointures 1→N multiplient les lignes: attention aux agrégations; utiliser `GROUP BY`.
+</Callout>
+
+<Callout type="info" title="RIGHT/FULL selon le moteur">
+  SQLite n’a pas `RIGHT JOIN` ni `FULL OUTER JOIN`. Utilisez `LEFT JOIN` (en inversant les tables) ou `UNION` pour émuler un `FULL`.
+</Callout>
+
+## Animation: exécution d'un JOIN (vue conceptuelle)
+
+<StepRail
+  steps={[
+    { title: 'Préparer', caption: 'users(id) ; orders(user_id)' },
+    { title: 'Stratégie', caption: 'Nested‑loops ; hash join ; index nested‑loops' },
+    { title: 'Parcourir gauche', caption: 'Pour chaque u ∈ users…' },
+    { title: 'Probe droite', caption: 'Scan ; lookup index ; table de hachage' },
+    { title: 'Émettre', caption: 'LEFT → NULL si pas de match' },
+    { title: 'Agrégations', caption: 'GROUP BY après la jointure ; cardinalités' },
+  ]}
+  active={0}
+/>
+
+## Semi‑joins et Anti‑joins
+
+- SEMI‑JOIN: filtrer les lignes de gauche qui ont au moins une correspondance à droite sans dupliquer les lignes de gauche → `EXISTS`.
+- ANTI‑JOIN: filtrer les lignes de gauche qui n’ont aucune correspondance à droite → `NOT EXISTS`.
+
+```sql
+-- Utilisateurs ayant au moins une commande (SEMI)
+select * from users u
+where exists (select 1 from orders o where o.user_id = u.id);
+
+-- Utilisateurs sans commande (ANTI)
+select * from users u
+where not exists (select 1 from orders o where o.user_id = u.id);
+```
+
+## CTE (WITH) et lisibilité
+
+Utiliser des expressions de table communes pour structurer les requêtes.
+
+```sql
+with totals as (
+  select user_id, sum(amount) total
+  from orders
+  group by user_id
+)
+select u.name, coalesce(t.total, 0) as total
+from users u
+left join totals t on t.user_id = u.id
+order by total desc;
+```
+
+### EXISTS vs LEFT JOIN + GROUP BY
+
+Quand il s’agit seulement de tester l’existence d’au moins une ligne à droite, `EXISTS` est souvent plus clair et évite les doublons:
+
+```sql
+-- Existe-t-il au moins une commande ?
+select u.*
+from users u
+where exists (
+  select 1 from orders o where o.user_id = u.id
+);
+
+-- Équivalent plus verbeux, potentiellement plus coûteux si l’agrégat est mal placé
+select u.*
+from users u
+left join orders o on o.user_id = u.id
+group by u.id
+having count(o.id) > 0;
+```
+
+Moralité: exprimez l’intention. L’optimiseur choisira une stratégie adaptée; commencez lisible, mesurez ensuite.
+
+## Mini‑atelier
+
+1) Lister les utilisateurs et leur montant total (0 si aucune commande). Trier par total décroissant.
+
+2) Lister les utilisateurs sans commande (2 façons):
+   - `LEFT JOIN ... WHERE o.user_id IS NULL`
+   - `NOT EXISTS`.
+
+3) Anti‑duplication: compter le nombre d’utilisateurs ayant au moins une commande (sans se faire piéger par le 1→N):
+
+```sql
+select count(*)
+from users u
+where exists (select 1 from orders o where o.user_id = u.id);
+```
+
+## Quiz (avancé)
+
+<Quiz
+  question="Quelle construction réalise un anti‑join idiomatique ?"
+  choices={["LEFT JOIN ... WHERE right.id IS NULL", "JOIN ... ON 1=1", "CROSS JOIN + DISTINCT"]}
+  answerIndex={0}
+  explanation="LEFT JOIN puis filtrage des lignes sans correspondance (NULL) ou bien NOT EXISTS sont deux manières idiomatiques d’ANTI‑JOIN."
+/>
+
+## Quiz
+
+<Quiz
+  question="Quel JOIN conserve toutes les lignes de la table de gauche ?"
+  choices={["INNER JOIN", "LEFT JOIN", "RIGHT JOIN"]}
+  answerIndex={1}
+  explanation="LEFT JOIN conserve toutes les lignes à gauche, même sans correspondance."
+/>

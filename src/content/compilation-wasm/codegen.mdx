@@ -1,0 +1,196 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+
+# Génération de code
+
+À quoi ça sert: transformer l’AST en une représentation exécutable (bytecode, WASM, assembleur) correcte et efficace. Comment: sélection d’instructions, gestion de la pile et des registres, conventions d’appel, et mapping mémoire des variables.
+
+## À partir de l'AST
+
+L'AST représente la structure du programme de manière hiérarchique. La génération de code consiste à parcourir cet arbre et à produire les instructions correspondantes dans le langage cible.
+
+### Exemple d'AST
+
+Considérons l'expression arithmétique `2 * (3 + 4)`. L'AST pourrait ressembler à :
+
+```
+    *
+   / \
+  2   +
+     / \
+    3   4
+```
+
+## Génération de bytecode WASM
+
+WebAssembly (WASM) est un format binaire exécutable dans les navigateurs. Nous allons générer un module WASM simple qui effectue une addition.
+
+### Exemple (Python)
+
+Nous allons créer un générateur de code qui produit un module WASM pour une fonction `add(a, b)`.
+
+```python
+# Simulateur de génération de code WASM
+# AST pour add(a, b) = a + b
+ast = ('+', ('var', 'a'), ('var', 'b'))
+
+# Génération de bytecode WASM (simplifiée)
+def codegen_wasm(ast):
+    code = []
+    if ast[0] == '+':
+        # Charger les variables 'a' et 'b' sur la pile
+        code.append("local.get $a")
+        code.append("local.get $b")
+        # Additionner
+        code.append("i32.add")
+    elif ast[0] == 'var':
+        # Pour cet exemple, les variables sont déjà chargées
+        pass
+    # Retourner le résultat
+    code.append("return")
+    return code
+
+# Exemple d'utilisation
+code = codegen_wasm(ast)
+for instruction in code:
+    print(instruction)
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Simulateur de génération de code WASM
+# AST pour add(a, b) = a + b
+ast = ('+', ('var', 'a'), ('var', 'b'))
+
+# Génération de bytecode WASM (simplifiée)
+def codegen_wasm(ast):
+    code = []
+    if ast[0] == '+':
+        # Charger les variables 'a' et 'b' sur la pile
+        code.append("local.get $a")
+        code.append("local.get $b")
+        # Additionner
+        code.append("i32.add")
+    elif ast[0] == 'var':
+        # Pour cet exemple, les variables sont déjà chargées
+        pass
+    # Retourner le résultat
+    code.append("return")
+    return code
+
+# Exemple d'utilisation
+code = codegen_wasm(ast)
+for instruction in code:
+    print(instruction)
+`}
+/>
+
+## Structure d'un module WASM
+
+Un module WASM typique contient :
+
+- **Types** : Signatures des fonctions.
+- **Fonctions** : Définitions des fonctions.
+- **Exports** : Fonctions accessibles depuis l'extérieur.
+- **Code** : Instructions des fonctions.
+
+### Exemple de module WASM (texte)
+
+```wat
+(module
+  (func $add (param $a i32) (param $b i32) (result i32)
+    local.get $a
+    local.get $b
+    i32.add)
+  (export "add" (func $add))
+)
+```
+
+Ce module définit une fonction `add` qui prend deux paramètres 32 bits et retourne leur somme.
+
+## IR intermédiaire (LLVM IR)
+
+Dans des compilateurs plus complexes, une IR comme LLVM IR est utilisée pour optimiser le code avant la génération finale.
+
+### Exemple LLVM IR
+
+```llvm
+define i32 @add(i32 %a, i32 %b) {
+  %result = add i32 %a, %b
+  ret i32 %result
+}
+```
+
+## Exercice : Générateur de code pour la multiplication
+
+Implémentez un générateur de code qui produit un module WASM pour une fonction `mul(a, b)` qui multiplie deux entiers.
+
+### Instructions
+
+1. Définissez un AST pour l'expression `a * b`.
+2. Implémentez une fonction `codegen_wasm` qui parcourt l'AST et génère les instructions WASM correspondantes.
+3. Le module WASM doit exporter une fonction `mul` qui prend deux paramètres `i32` et retourne leur produit.
+
+### Exemple de code
+
+```python
+# Simulateur de génération de code WASM
+# AST pour mul(a, b) = a * b
+ast = ('*', ('var', 'a'), ('var', 'b'))
+
+# Génération de bytecode WASM (simplifiée)
+def codegen_wasm(ast):
+    code = []
+    if ast[0] == '*':
+        # Charger les variables 'a' et 'b' sur la pile
+        code.append("local.get $a")
+        code.append("local.get $b")
+        # Multiplier
+        code.append("i32.mul")
+    elif ast[0] == 'var':
+        # Pour cet exemple, les variables sont déjà chargées
+        pass
+    # Retourner le résultat
+    code.append("return")
+    return code
+
+# Exemple d'utilisation
+code = codegen_wasm(ast)
+for instruction in code:
+    print(instruction)
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Simulateur de génération de code WASM
+# AST pour mul(a, b) = a * b
+ast = ('*', ('var', 'a'), ('var', 'b'))
+
+# Génération de bytecode WASM (simplifiée)
+def codegen_wasm(ast):
+    code = []
+    if ast[0] == '*':
+        # Charger les variables 'a' et 'b' sur la pile
+        code.append("local.get $a")
+        code.append("local.get $b")
+        # Multiplier
+        code.append("i32.mul")
+    elif ast[0] == 'var':
+        # Pour cet exemple, les variables sont déjà chargées
+        pass
+    # Retourner le résultat
+    code.append("return")
+    return code
+
+# Exemple d'utilisation
+code = codegen_wasm(ast)
+for instruction in code:
+    print(instruction)
+`}
+/>
+
+<Callout type="info" title="Optimisations">
+- **Constant Folding** : Évaluer les expressions constantes à la compilation.
+- **Dead Code Elimination** : Supprimer le code non utilisé.
+- **Register Allocation** : Assigner les variables aux registres du processeur.
+</Callout>

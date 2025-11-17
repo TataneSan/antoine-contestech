@@ -1,0 +1,247 @@
+import { GraphTraversalVisualizer } from '@/components/GraphTraversalVisualizer'
+import { StepRail } from '@/components/StepRail'
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Parcours de graphes : BFS et DFS
+
+Les algorithmes de parcours de graphes sont fondamentaux en informatique. Ils permettent d'explorer systématiquement tous les nœuds d'un graphe, ce qui est essentiel pour de nombreuses applications comme la recherche de chemins, la détection de cycles, la topologie, etc.
+
+## Parcours en largeur (BFS - Breadth-First Search)
+
+Le parcours en largeur explore d'abord tous les nœuds à une distance donnée du nœud de départ, puis passe aux nœuds à la distance suivante. Il utilise une file (queue) pour gérer l'ordre de visite.
+
+### Principe
+
+1. Mettre le nœud de départ dans une file
+2. Tant que la file n'est pas vide :
+   - Retirer un nœud de la file
+   - Si ce nœud n'a pas encore été visité :
+     - Le marquer comme visité
+     - Ajouter tous ses voisins non visités à la file
+
+### Animation interactive
+
+Voici une animation qui illustre le fonctionnement des algorithmes BFS et DFS :
+
+<GraphTraversalVisualizer />
+
+## Animation: différences clés BFS vs DFS
+
+<StepRail
+  steps={[
+    { title: 'Structure', caption: 'BFS: file ; DFS: pile' },
+    { title: 'Ordre', caption: 'BFS: par couches ; DFS: profondeur' },
+    { title: 'Chemin le plus court', caption: 'Oui en non‑pondéré (BFS)' },
+    { title: 'Espace', caption: 'BFS peut gonfler ; DFS plus compact' },
+  ]}
+  active={0}
+/>
+
+### Implémentation en Python
+
+```python
+from collections import deque
+
+def bfs(graphe, depart):
+    """
+    Parcours en largeur d'un graphe
+    """
+    visite = set()
+    file = deque([depart])
+    resultat = []
+    
+    while file:
+        noeud = file.popleft()
+        if noeud not in visite:
+            visite.add(noeud)
+            resultat.append(noeud)
+            
+            # Ajouter les voisins non visités à la file
+            for voisin in graphe.get(noeud, []):
+                if voisin not in visite:
+                    file.append(voisin)
+    
+    return resultat
+
+# Exemple d'utilisation
+graphe = {
+    'A': ['B', 'C'],
+    'B': ['A', 'D', 'E'],
+    'C': ['A', 'F'],
+    'D': ['B'],
+    'E': ['B', 'F'],
+    'F': ['C', 'E']
+}
+
+resultat = bfs(graphe, 'A')
+print("Ordre de visite (BFS):", resultat)
+```
+
+## Parcours en profondeur (DFS - Depth-First Search)
+
+Le parcours en profondeur explore aussi loin que possible le long de chaque branche avant de revenir en arrière. Il utilise une pile (stack) pour gérer l'ordre de visite.
+
+### Principe
+
+1. Mettre le nœud de départ dans une pile
+2. Tant que la pile n'est pas vide :
+   - Retirer un nœud de la pile
+   - Si ce nœud n'a pas encore été visité :
+     - Le marquer comme visité
+     - Ajouter tous ses voisins non visités à la pile
+
+### Implémentation en Python
+
+```python
+def dfs_iteratif(graphe, depart):
+    """
+    Parcours en profondeur d'un graphe (version itérative)
+    """
+    visite = set()
+    pile = [depart]
+    resultat = []
+    
+    while pile:
+        noeud = pile.pop()
+        if noeud not in visite:
+            visite.add(noeud)
+            resultat.append(noeud)
+            
+            # Ajouter les voisins non visités à la pile
+            # Note: on inverse l'ordre pour obtenir le même ordre que la version récursive
+            for voisin in reversed(graphe.get(noeud, [])):
+                if voisin not in visite:
+                    pile.append(voisin)
+    
+    return resultat
+
+def dfs_recursif(graphe, noeud, visite=None, resultat=None):
+    """
+    Parcours en profondeur d'un graphe (version récursive)
+    """
+    if visite is None:
+        visite = set()
+    if resultat is None:
+        resultat = []
+    
+    visite.add(noeud)
+    resultat.append(noeud)
+    
+    for voisin in graphe.get(noeud, []):
+        if voisin not in visite:
+            dfs_recursif(graphe, voisin, visite, resultat)
+    
+    return resultat
+
+# Exemple d'utilisation
+resultat_iter = dfs_iteratif(graphe, 'A')
+print("Ordre de visite (DFS itératif):", resultat_iter)
+
+resultat_rec = dfs_recursif(graphe, 'A')
+print("Ordre de visite (DFS récursif):", resultat_rec)
+```
+
+## Comparaison BFS vs DFS
+
+| Caractéristique | BFS | DFS |
+|----------------|-----|-----|
+| Structure de données | File (FIFO) | Pile (LIFO) |
+| Ordre d'exploration | Largeur d'abord | Profondeur d'abord |
+| Mémoire | Plus de mémoire (file peut grossir) | Moins de mémoire (pile généralement plus petite) |
+| Trouver le chemin le plus court | Oui (dans graphe non pondéré) | Non |
+| Applications | Trouver le chemin le plus court, niveaux | Topologie, détection de cycles, arbres de parcours |
+
+## Applications
+
+### BFS
+1. **Trouver le chemin le plus court** dans un graphe non pondéré
+2. **Niveaux d'un arbre** - explorer niveau par niveau
+3. **Propagation** - comme dans les réseaux sociaux
+4. **Puzzles** - trouver la solution minimale
+
+### DFS
+1. **Topologie** - ordonner les nœuds selon les dépendances
+2. **Détection de cycles** dans un graphe
+3. **Arbres de parcours** - créer une structure arborescente
+4. **Labyrinthes** - trouver une sortie
+
+## Exercice : Détection de cycles dans un graphe
+
+Implémentez une fonction qui utilise DFS pour détecter si un graphe contient un cycle.
+
+### Instructions
+
+1. Utilisez DFS avec un tableau de statuts pour chaque nœud
+2. Trois statuts : non visité (0), en cours de visite (1), visité (2)
+3. Si vous tombez sur un nœud en cours de visite, il y a un cycle
+
+### Exemple de code
+
+```python
+def detecter_cycle(graphe):
+    """
+    Détecter un cycle dans un graphe dirigé
+    """
+    # 0: non visité, 1: en cours, 2: visité
+    statut = {noeud: 0 for noeud in graphe}
+    
+    def dfs(noeud):
+        # Marquer comme en cours de visite
+        statut[noeud] = 1
+        
+        # Visiter les voisins
+        for voisin in graphe.get(noeud, []):
+            if statut[voisin] == 1:  # Cycle détecté
+                return True
+            if statut[voisin] == 0 and dfs(voisin):  # Continuer DFS
+                return True
+        
+        # Marquer comme visité
+        statut[noeud] = 2
+        return False
+    
+    # Vérifier tous les nœuds
+    for noeud in graphe:
+        if statut[noeud] == 0:
+            if dfs(noeud):
+                return True
+    
+    return False
+
+# Exemple sans cycle
+graphe_sans_cycle = {
+    'A': ['B', 'C'],
+    'B': ['D'],
+    'C': ['D'],
+    'D': []
+}
+
+print("Cycle détecté (sans cycle):", detecter_cycle(graphe_sans_cycle))  # False
+
+# Exemple avec cycle
+graphe_avec_cycle = {
+    'A': ['B'],
+    'B': ['C'],
+    'C': ['A']  # Cycle A -> B -> C -> A
+}
+
+print("Cycle détecté (avec cycle):", detecter_cycle(graphe_avec_cycle))  # True
+```
+
+## Playground: distances et parents (BFS)
+
+<EditorPlayground
+  language="python"
+  initialCode={`from collections import deque\n\n# BFS avec distances et parents pour reconstruire un chemin\ndef bfs_path(graph, s, t):\n    INF=10**9\n    dist={u:INF for u in graph}\n    prev={u:None for u in graph}\n    dist[s]=0\n    q=deque([s])\n    while q:\n        u=q.popleft()\n        if u==t: break\n        for v in graph.get(u,[]):\n            if dist[v]==INF:\n                dist[v]=dist[u]+1\n                prev[v]=u\n                q.append(v)\n    # reconstruire t->s\n    if dist[t]==INF: return None, []\n    path=[]; cur=t\n    while cur is not None:\n        path.append(cur); cur=prev[cur]\n    path.reverse()\n    return dist[t], path\n\ng={'A':['B','C'],'B':['A','D','E'],'C':['A','F'],'D':['B'],'E':['B','F'],'F':['C','E']}\nprint(bfs_path(g,'A','F'))\n`}
+/>
+
+## Complexité
+
+| Algorithme | Complexité temporelle | Complexité spatiale |
+|------------|----------------------|---------------------|
+| BFS | O(V + E) | O(V) |
+| DFS | O(V + E) | O(V) |
+
+Où V est le nombre de nœuds (vertices) et E est le nombre d'arêtes (edges).
+
+Les algorithmes de parcours de graphes sont essentiels pour de nombreuses applications en informatique, des moteurs de recherche aux réseaux de neurones en passant par les compilateurs.

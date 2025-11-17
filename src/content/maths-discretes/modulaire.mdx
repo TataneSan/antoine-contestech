@@ -1,0 +1,231 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { ModularArithmeticExplorer } from '@/components/ModularArithmeticExplorer'
+
+# Arithmétique modulaire
+
+L'arithmétique modulaire est un système de calcul où les nombres "bouclent" après avoir atteint une certaine valeur, appelée le module. Elle est fondamentale en cryptographie, en théorie des nombres et en informatique.
+
+## Congruences
+
+Deux entiers a et b sont congrus modulo n si leur différence est un multiple de n :
+```
+a ≡ b (mod n)  ⟺  n divise (a - b)
+```
+
+### Propriétés
+- **Réflexivité** : a ≡ a (mod n)
+- **Symétrie** : a ≡ b (mod n) ⟹ b ≡ a (mod n)
+- **Transitivité** : a ≡ b (mod n) et b ≡ c (mod n) ⟹ a ≡ c (mod n)
+
+### Opérations
+- **Addition** : (a + b) mod n = ((a mod n) + (b mod n)) mod n
+- **Multiplication** : (a × b) mod n = ((a mod n) × (b mod n)) mod n
+- **Soustraction** : (a - b) mod n = ((a mod n) - (b mod n)) mod n
+
+## PGCD (Plus Grand Commun Diviseur)
+
+Le PGCD de deux entiers est le plus grand entier qui les divise tous les deux.
+
+### Algorithme d'Euclide
+
+```python
+def pgcd(a, b):
+    while b:
+        a, b = b, a % b
+    return a
+```
+
+### Propriétés
+- **Commutatif** : pgcd(a, b) = pgcd(b, a)
+- **Associatif** : pgcd(a, pgcd(b, c)) = pgcd(pgcd(a, b), c)
+- **Identité** : pgcd(a, 0) = |a|
+
+## Inverse modulaire
+
+L'inverse modulaire de a modulo m est un entier x tel que :
+```
+(a × x) ≡ 1 (mod m)
+```
+
+Un inverse modulaire existe si et seulement si pgcd(a, m) = 1 (a et m sont copremiers).
+
+### Algorithme d'Euclide étendu
+
+```python
+def euclide_etendu(a, b):
+    if b == 0:
+        return a, 1, 0
+    else:
+        d, x, y = euclide_etendu(b, a % b)
+        return d, y, x - (a // b) * y
+
+def inverse_modulaire(a, m):
+    d, x, y = euclide_etendu(a, m)
+    if d != 1:
+        return None  # Pas d'inverse
+    else:
+        return x % m
+```
+
+## Explorer : résidus et opérations
+
+<ModularArithmeticExplorer />
+
+## Table mémo
+
+| Sujet | À retenir | Exemple rapide |
+| --- | --- | --- |
+| Congruence | $a \equiv b \pmod n$ si $n$ divise $(a-b)$. Les classes forment $\mathbb{Z}/n\mathbb{Z}$ | $37 \equiv 5 \pmod{8}$ car $37-5 = 32 = 4·8$ |
+| Fermat (petit) | Si $p$ est premier et $a$ non multiple de $p$, alors $a^{p-1} \equiv 1 \pmod p$ | $2^{10} \equiv 1 \pmod{11}$ |
+| Inverse | Existe ssi $\gcd(a,n)=1$. Se calcule avec Euclide étendu | $3^{-1} \pmod{26} = 9$ car $3·9 = 27 \equiv 1$ |
+| CRT | Systèmes de cong. sur modules copremiers → solution unique modulo produit | Résoudre $x \equiv 2 (\mathrm{mod}\ 3)$ et $x \equiv 1 (\mathrm{mod}\ 5)$ donne $x \equiv 11 \pmod{15}$ |
+
+## Exercice : Implémentation d'opérations modulaires et chiffrement de César
+
+Implémentez une bibliothèque d'arithmétique modulaire et utilisez-la pour créer un chiffrement de César.
+
+### Instructions
+
+1. Implémentez les fonctions de base :
+   - `mod(a, n)` : Calcul du modulo (toujours positif)
+   - `pgcd(a, b)` : Calcul du PGCD
+   - `inverse_modulaire(a, m)` : Calcul de l'inverse modulaire
+2. Implémentez le chiffrement de César :
+   - `chiffrer_cesar(message, decalage)` : Chiffre un message
+   - `dechiffrer_cesar(message_chiffre, decalage)` : Déchiffre un message
+3. Ajoutez une fonction pour casser le chiffre de César par force brute.
+
+### Exemple de code
+
+```python
+def mod(a, n):
+    """Calcul du modulo toujours positif"""
+    return a % n
+
+def pgcd(a, b):
+    """Calcul du PGCD par l'algorithme d'Euclide"""
+    while b:
+        a, b = b, a % b
+    return abs(a)
+
+def euclide_etendu(a, b):
+    """Algorithme d'Euclide étendu"""
+    if b == 0:
+        return a, 1, 0
+    else:
+        d, x, y = euclide_etendu(b, a % b)
+        return d, y, x - (a // b) * y
+
+def inverse_modulaire(a, m):
+    """Calcul de l'inverse modulaire"""
+    d, x, y = euclide_etendu(a, m)
+    if d != 1:
+        return None  # Pas d'inverse
+    else:
+        return mod(x, m)
+
+def chiffrer_cesar(message, decalage):
+    """Chiffre un message avec le chiffre de César"""
+    resultat = ""
+    for caractere in message:
+        if caractere.isalpha():
+            # Déterminer le code ASCII de base (A=65, a=97)
+            base = ord('A') if caractere.isupper() else ord('a')
+            # Convertir en position (0-25)
+            pos = ord(caractere) - base
+            # Appliquer le décalage
+            nouvelle_pos = mod(pos + decalage, 26)
+            # Convertir de nouveau en caractère
+            resultat += chr(base + nouvelle_pos)
+        else:
+            resultat += caractere  # Garder les non-lettres inchangées
+    return resultat
+
+def dechiffrer_cesar(message_chiffre, decalage):
+    """Déchiffre un message avec le chiffre de César"""
+    # Déchiffrer = chiffrer avec le décalage opposé
+    return chiffrer_cesar(message_chiffre, -decalage)
+
+def casser_cesar(message_chiffre):
+    """Casse le chiffre de César par force brute"""
+    print("Tentatives de décryptage:")
+    for decalage in range(26):
+        message_dechiffre = chiffrer_cesar(message_chiffre, -decalage)
+        print(f"Décalage {decalage:2d}: {message_dechiffre}")
+
+# Exemples d'utilisation
+print("=== Arithmétique modulaire ===")
+print(f"mod(17, 5) = {mod(17, 5)}")
+print(f"mod(-3, 5) = {mod(-3, 5)}")
+print(f"pgcd(48, 18) = {pgcd(48, 18)}")
+print(f"inverse_modulaire(3, 26) = {inverse_modulaire(3, 26)}")
+print(f"inverse_modulaire(4, 26) = {inverse_modulaire(4, 26)}")  # N'existe pas
+
+print("\n=== Chiffre de César ===")
+message_original = "Bonjour le monde!"
+decalage = 3
+
+print(f"Message original: {message_original}")
+message_chiffre = chiffrer_cesar(message_original, decalage)
+print(f"Message chiffré (décalage {decalage}): {message_chiffre}")
+message_dechiffre = dechiffrer_cesar(message_chiffre, decalage)
+print(f"Message déchiffré: {message_dechiffre}")
+
+print("\n=== Cassage du chiffre de César ===")
+casser_cesar("Khoor Zruog!")
+```
+
+## Applications
+
+### Hachage
+- **Tables de hachage** : Utilisation de modulo pour distribuer les clés
+- **Fonctions de hachage** : Calculs modulaires pour garantir des valeurs dans une plage
+
+### Cryptographie
+- **Chiffre de César** : Chiffrement par décalage modulaire
+- **RSA** : Opérations modulaires avec de grands nombres premiers
+- **Courbes elliptiques** : Arithmétique sur des points modulo p
+
+### Théorie des nombres
+- **Petit théorème de Fermat** : a^(p-1) ≡ 1 (mod p) si p premier
+- **Théorème des restes chinois** : Résolution de systèmes de congruences
+- **Tests de primalité** : Algorithmes probabilistes basés sur des propriétés modulaires
+## Playground: inverse modulaire (Euclide étendu)
+
+<EditorPlayground
+  language="python"
+  initialCode={`def egcd(a,b):
+    if b==0: return (a,1,0)
+    g,x1,y1=egcd(b,a%b)
+    return (g,y1, x1 - (a//b)*y1)
+
+def inv_mod(a,n):
+    g,x,_=egcd(a,n)
+    if g!=1: return None
+    return x % n
+
+  for a,n in [(3,11),(10,17),(12,18)]:
+    print(a,'^{-1} mod',n,'=', inv_mod(a,n))
+`}
+/>
+
+## Questions types d’évaluation
+
+- Demonstrer qu’un inverse modulaire n’existe pas lorsque le PGCD est > 1.
+- Résoudre un système de congruences par le théorème des restes chinois sans se tromper sur le modulo final.
+- Appliquer le petit théorème de Fermat pour simplifier une puissance gigantesque (ex.: $7^{120} \bmod 13$).
+- Montrer qu’une suite $(a_n)$ définie par $a_{n+1} \equiv 3a_n + 2 \pmod{11}$ est périodique et déterminer la période.
+
+## Check‑list modulaire
+
+- Poser systématiquement le PGCD pour savoir si une équation est solvable.
+- Savoir passer d’une congruence à une égalité en notant le reste ou l’écriture $a = nk + r$.
+- Être à l’aise avec les passages d’un système « mod $n_i$ » à un modulo commun via le CRT.
+- Vérifier ses solutions en les substituant dans l’énoncé (un calcul rapide évite des points perdus).
+
+<Callout type="info" title="Astuce mental math">
+  Pour calculer rapidement une puissance modulo $p$ :
+  1. Réduire la base (ex. $37 \equiv 2$ mod 7).
+  2. Décomposer l’exposant en binaire ou en multiples de $p-1$.
+  3. Conserver une trace claire des réductions successives pour éviter les erreurs de signe.
+</Callout>

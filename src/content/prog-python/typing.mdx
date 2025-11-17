@@ -1,0 +1,85 @@
+import { Callout } from '@/components/Callout'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+import { Quiz } from '@/components/Quiz'
+
+# Typage statique (annotations)
+
+À quoi ça sert: clarifier les intentions, obtenir une meilleure autocomplétion et détecter tôt des incohérences. Comment: annotations, génériques, Protocols et dataclasses; vérification via mypy/pyright sans modifier l’exécution.
+
+## Bases
+
+```python
+from typing import List, Optional, Dict
+
+def greet(name: str, times: int = 1) -> str:
+    return ' '.join([f'Bonjour {name}'] * times)
+
+users: List[str] = ['Ada', 'Linus']
+config: Dict[str, Optional[int]] = {'port': 8080, 'retries': None}
+```
+
+## Génériques et Protocols
+
+```python
+from typing import TypeVar, Iterable, Protocol
+
+T = TypeVar('T')
+
+def first(xs: Iterable[T]) -> T | None:
+    for x in xs: return x
+    return None
+
+class SupportsLen(Protocol):
+    def __len__(self) -> int: ...
+
+def is_empty(x: SupportsLen) -> bool:
+    return len(x) == 0
+```
+
+Le typage via Protocols est structurel: une classe n’a pas besoin d’hériter explicitement, il suffit qu’elle fournisse les attributs et méthodes requis. Les unions (`A | B`) et `Optional[T]` décrivent des alternatives; `Literal` contraint une valeur à un ensemble fini. Le typage est graduel: on peut annoter progressivement et laisser l’outil affiner les types après des gardes `isinstance` (narrowing) sans cast explicite.
+
+## Dataclasses
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class User:
+    id: int
+    name: str
+    email: str | None = None
+
+u = User(1, 'Ada')
+```
+
+Les `TypedDict` décrivent des dictionnaires à clés connues, utiles pour des schémas JSON. Les décorateurs `@overload` documentent des signatures alternatives selon les arguments. Pour typer une bibliothèque tierce sans annotations, on peut ajouter des stubs `.pyi` et les publier à côté du paquet ou via `types-...`.
+
+### Animation: bénéfices du typage
+
+<StepByStepAnimation>
+  <div data-title="1. Autocomplétion" className="text-center space-y-2">
+    <div className="font-semibold">Types → meilleures suggestions</div>
+    <div className="text-sm text-muted">L’IDE infère les attributs et signatures.</div>
+  </div>
+  <div data-title="2. Détection d’erreurs" className="text-center space-y-2">
+    <div className="font-semibold">Incohérences signalées</div>
+    <div className="text-sm text-muted">Appels avec mauvais types détectés à l’analyse.</div>
+  </div>
+  <div data-title="3. Documentation" className="text-center space-y-2">
+    <div className="font-semibold">Contrats explicites</div>
+    <div className="text-sm text-muted">Les signatures servent de doc vivante.</div>
+  </div>
+</StepByStepAnimation>
+
+<Callout type="warning" title="Au runtime">
+  Les annotations ne valident rien par défaut à l’exécution; utilisez `pydantic`/`attrs` si besoin de validation runtime.
+</Callout>
+
+## Quiz
+
+<Quiz
+  question="Quel outil vérifie les types sans exécuter le code ?"
+  choices={["mypy", "pytest", "pip"]}
+  answerIndex={0}
+  explanation="mypy/pyright parcourent le code et signalent les incohérences de types."
+/>

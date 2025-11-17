@@ -1,0 +1,488 @@
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { FlowBlocks } from '@/components/FlowBlocks'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# DNS
+
+Résolution de noms, zones, enregistrements (A/AAAA/CNAME/TXT), récursif vs itératif. DNS traduit des noms en adresses et porte des métadonnées critiques (mail, politiques, clés).
+
+> Objectifs d’apprentissage
+>
+> - Décrire la résolution itérative (racine → TLD → autoritatif) et le rôle du résolveur récursif.
+> - Choisir et configurer correctement les enregistrements (A/AAAA, CNAME, NS, TXT) et les TTL.
+> - Comprendre DNSSEC (chaîne de confiance, RRSIG/DNSKEY/DS) et le caching (positif/négatif).
+
+## Requêtes et réponses
+
+Un message DNS contient un identifiant, des flags (QR, RD, RA, AA, RCODE), et jusqu’à 4 sections: Question, Answer, Authority, Additional. `RD` (Recursion Desired) indique que le client souhaite une résolution récursive; `RA` (Recursion Available) signale qu’un serveur la fournit.
+
+Les réponses peuvent inclure des enregistrements de glue (A/AAAA pour des NS) dans la section Additional pour briser les dépendances.
+
+## Animation: résolution récursive (schéma)
+
+<FlowBlocks
+  steps={[
+    { title: 'Résolveur → Racine', caption: 'Query example.com A' },
+    { title: 'Racine → Résolveur', caption: 'Références NS pour .com' },
+    { title: 'Résolveur → TLD', caption: 'Query example.com A' },
+    { title: 'TLD → Résolveur', caption: 'Références NS pour example.com' },
+    { title: 'Résolveur → Autoritatif', caption: 'Query example.com A' },
+    { title: 'Autoritatif → Résolveur', caption: 'Réponse A/AAAA avec TTL' },
+  ]}
+/>
+
+### Flow: résolution récursive (résumé)
+
+<CompactFlow
+  steps={[
+    { title: 'Stub → Résolveur', caption: 'Query A www.example.com' },
+    { title: '→ Racine', caption: 'Références NS du TLD (.com)' },
+    { title: '→ TLD', caption: 'Références NS de la zone (example.com)' },
+    { title: '→ Autoritatif', caption: 'Réponse A/AAAA (TTL)' },
+    { title: 'Cache', caption: 'TTL positif/négatif stocké' },
+  ]}
+  color="blue"
+/>
+
+## Diagramme: stub → résolveur → racine → TLD → autoritatif
+
+<SequenceDiagram
+  lanes={["Stub client", "Résolveur récursif", ". (root)", "TLD", "Autoritatif"]}
+  messages={[
+    { type: 'note', from: 'Résolveur récursif', label: 'RD=1 (recursion desired)', noteSide: 'right' },
+    { from: 'Stub client', to: 'Résolveur récursif', label: 'Query A www.example.com', color: 'blue' },
+    { from: 'Résolveur récursif', to: '. (root)', label: 'Query A example.com' },
+    { from: '. (root)', to: 'Résolveur récursif', label: 'NS .com + glue' },
+    { from: 'Résolveur récursif', to: 'TLD', label: 'Query A example.com' },
+    { from: 'TLD', to: 'Résolveur récursif', label: 'NS example.com + glue' },
+    { from: 'Résolveur récursif', to: 'Autoritatif', label: 'Query A www.example.com' },
+    { from: 'Autoritatif', to: 'Résolveur récursif', label: 'A 203.0.113.10 (TTL)' },
+    { type: 'note', from: 'Résolveur récursif', label: 'Mise en cache selon TTL (positif/négatif)', noteSide: 'right' },
+    { from: 'Résolveur récursif', to: 'Stub client', label: 'Réponse mise en cache' },
+  ]}
+  fragments={[
+    { type: 'region', title: 'Délégations', fromRow: 2, toRow: 5, lanes: ['Résolveur récursif', '. (root)', 'TLD'] },
+    { type: 'region', title: 'Réponse et cache', fromRow: 7, toRow: 9, lanes: ['Résolveur récursif','Stub client','Autoritatif'] }
+  ]}
+  progressive
+  showLegend
+/>
+
+<MotionFadeIn>
+  <ul>
+    <li>Les « glue records » brisent les dépendances dans les délégations.</li>
+    <li>TTL positifs/négatifs influencent propagation et charge.</li>
+    <li>Le résolveur peut valider DNSSEC (bit AD) et propager l’état.</li>
+  </ul>
+</MotionFadeIn>
+
+<PulseGlow color="emerald">
+  <ul>
+    <li>Cache: TTL positifs/négatifs influencent la propagation.</li>
+    <li>DNSSEC: le résolveur peut valider et propager l’état (bit AD).</li>
+    <li>Glue: fournis par le parent pour briser les dépendances.</li>
+  </ul>
+</PulseGlow>
+
+
+- Recurseur (résolveur) interroge itérativement les serveurs (racine → TLD → autoritatif).
+- Enregistrements: A/AAAA (adresse), CNAME (alias), NS (serveurs), TXT (infos).
+
+## Récursif vs itératif
+
+- Itératif: le résolveur suit les délégations étape par étape (racine → TLD → autoritatif).
+- Récursif: le stub resolver (client) demande « résous pour moi », et le résolveur récursif fait les étapes ci‑dessus puis répond.
+
+## Caching et TTL
+
+- Les résolveurs mettent en cache réponses positives et négatives (NXDOMAIN) pendant le TTL.
+- Baisser trop les TTL augmente la charge; trop longs retardent la propagation.
+
+<Callout type="info" title="Cache négatif (RFC 2308)">
+  La durée de cache des réponses négatives est contrôlée par le SOA (champ Minimum ou <em>negative TTL</em>). Anticipez lors de créations/suppressions de noms.
+</Callout>
+
+<Callout type="info" title="Split-horizon DNS">
+  Servir des réponses différentes selon l’origine (interne/externe) aide pour des besoins d’entreprise, mais complexifie le debug. Documentez et testez séparément.
+</Callout>
+
+## DoH et DoT
+
+- DoT (DNS over TLS): DNS chiffré sur TCP/TLS port 853.
+- DoH (DNS over HTTPS): DNS dans HTTP/2/3, traversant mieux les middleboxes et partageant l’infra TLS.
+- Vie privée améliorée, mais déplace la confiance vers un résolveur public; attention aux politiques et au split‑DNS.
+
+## Quiz
+
+<Quiz
+  question="Quel mécanisme chiffre les requêtes DNS via un canal HTTP ?"
+  choices={["DoT", "DoH", "EDNS0"]}
+  answerIndex={1}
+  explanation="DoH encapsule DNS sur HTTP/2/3; DoT utilise TLS direct sur 853; EDNS0 étend le protocole mais ne chiffre pas."
+/>
+
+## DNSSEC (intégrité et authenticité)
+
+- Objectif: empêcher l’empoisonnement de cache en signant les zones (RRSIG) et publiant clés (DNSKEY/DS).
+- Chaîne de confiance: Racine → TLD → zone. Le résolveur valide les signatures jusqu’à une ancre de confiance.
+
+Exemples d’enregistrements liés:
+
+```
+example.com.  3600  IN  DNSKEY 257 3 13 <clé_publique>
+example.com.  3600  IN  RRSIG  A 13 2 3600 <signature>
+com.          86400 IN  DS     <hash de la DNSKEY de example.com>
+```
+
+<Callout type="warning" title="NSEC/NSEC3">
+  Les réponses négatives sont signées via NSEC/NSEC3 pour prouver l’inexistence d’un nom (preuvable, pas juste « NXDOMAIN »).
+</Callout>
+
+<Callout type="info" title="Glue records">
+  Quand une zone délègue vers des NS situés dans le même domaine (ex: ns1.example.com pour example.com), des « glue records » (A/AAAA au parent) sont nécessaires pour éviter les dépendances circulaires.
+</Callout>
+
+## Autres types utiles
+
+- MX: serveurs mail avec priorités.
+- SRV: services et ports (ex.: _sip._tcp.example.com → host:port).
+- CAA: autorise quelles AC peuvent émettre des certificats pour votre domaine.
+- PTR: résolution inverse (adresse → nom) dans les zones in-addr.arpa/ip6.arpa.
+
+## E‑mail: SPF, DKIM, DMARC
+
+- SPF (TXT): déclare les hôtes autorisés à envoyer des emails pour le domaine.
+- DKIM: signature cryptographique des messages; clé publique publiée en DNS.
+- DMARC: politique d’alignement et de traitement (none/quarantine/reject) + reporting.
+
+Exemples:
+
+```
+example.com.     IN TXT  "v=spf1 ip4:203.0.113.0/24 include:_spf.provider.com -all"
+selector._domainkey.example.com. IN TXT  "v=DKIM1; k=rsa; p=MIIBIjANBgkqh..."
+_dmarc.example.com. IN TXT  "v=DMARC1; p=quarantine; rua=mailto:dmarc@exemple.com; adkim=s; aspf=s"
+```
+
+<Quiz
+  question="Quel standard définit la politique d’alignement et de traitement des emails ?"
+  choices={["SPF", "DKIM", "DMARC"]}
+  answerIndex={2}
+  explanation="DMARC s’appuie sur SPF et DKIM pour définir politique et rapports; SPF autorise les émetteurs; DKIM signe les messages."
+/>
+
+<Callout type="info" title="Alignement DMARC">
+  Alignement strict (`s`): le domaine exact doit correspondre; alignement relaxé (`r`): sous‑domaines acceptés. Réglez `adkim`/`aspf` selon votre politique.
+</Callout>
+
+## Pièges fréquents
+
+- CNAME au sommet (apex) d’une zone: non standard (le sommet doit porter SOA/NS). Utiliser des alias spécifiques au DNS provider (ALIAS/ANAME) si disponibles.
+- Chaînes de CNAME trop longues: augmentent la latence et fragilisent la résolution; limiter et surveiller.
+- TTL incohérents entre A/AAAA et CNAME d’un même service: propagation imprévisible.
+- Filtrage ICMP cassant PMTUD en chemin vers les serveurs d’autorité: impacts indirects sur les services.
+
+## Outils: dig pour DNSSEC
+
+- Interroger avec validation et voir les signatures:
+
+```bash
+dig +dnssec example.com A
+dig +dnssec +multi example.com DNSKEY
+```
+
+- Vérifier l’AD bit (Authenticated Data) quand le résolveur valide:
+
+```bash
+dig +dnssec example.com @1.1.1.1 | grep " flags "  # chercher ad
+```
+
+- Suivre la chaîne DS → DNSKEY:
+
+```bash
+dig +dnssec com. DS | sed -n '1,80p'
+dig +dnssec example.com DNSKEY | sed -n '1,80p'
+```
+
+<Callout type="info" title="Ancre de confiance">
+  Les résolveurs embarquent l’ancre de la racine (KSK). Assurez‑vous qu’elle est à jour (RFC 5011) pour une validation fiable.
+</Callout>
+
+## Quiz éclair
+
+<Quiz
+  question="Quel enregistrement évite une dépendance circulaire lors d’une délégation ?"
+  choices={["Glue record au parent", "TXT", "CNAME"]}
+  answerIndex={0}
+  explanation="Le parent inclut des glue records (A/AAAA des NS enfants) pour briser la dépendance."
+/>
+
+## Exercice : Simulation de résolution DNS récursive
+
+## Lab pratique: TTL et propagation
+
+Observez la mise en cache et le TTL en conditions réelles (adapter le domaine):
+
+```bash
+# Requête simple et TTL
+dig +nocmd example.com A +noall +answer
+
+# Résolution itérative (suivre les délégations)
+dig +trace example.com
+
+# Observer la différence entre résolveurs (cache/TTL restants)
+dig example.com @1.1.1.1 +noall +answer
+dig example.com @8.8.8.8 +noall +answer
+
+# CNAME vs A: notez que le TTL affiché est celui de chaque RR
+dig www.example.com CNAME +noall +answer
+
+# TTL négatif (NXDOMAIN) et durée de cache
+dig nonexistent-sub.example.com +noall +authority
+```
+
+Astuce: si vous préparez une bascule, réduisez le TTL **en amont** (heures/jours) puis remontez‑le après le changement. Vérifiez la propagation avec plusieurs résolveurs publics.
+
+Implémentez une simulation simplifiée du processus de résolution DNS récursive.
+
+### Instructions
+
+1. Créez des structures de données pour représenter les différents types de serveurs DNS :
+   - Serveurs racine
+   - Serveurs TLD (Top Level Domain)
+   - Serveurs autoritatifs
+2. Implémentez une fonction `resoudre_dns(nom_domaine)` qui simule la résolution.
+3. Le processus doit suivre le chemin : résolveur → racine → TLD → autoritatif.
+4. Chaque serveur renvoie l'adresse du serveur suivant jusqu'à obtenir l'adresse IP.
+
+### Exemple de code
+
+```python
+# Simulation simplifiée de la résolution DNS
+
+# Données des serveurs
+serveurs_racine = {
+    ".": "192.168.1.1"
+}
+
+serveurs_tld = {
+    "com.": "192.168.2.1",
+    "org.": "192.168.2.2",
+    "fr.": "192.168.2.3"
+}
+
+serveurs_autoritatifs = {
+    "example.com.": "93.184.216.34",
+    "google.com.": "142.250.74.110",
+    "github.com.": "140.82.119.4"
+}
+
+def resoudre_dns(nom_domaine):
+    print(f"Résolution DNS pour: {nom_domaine}")
+    
+    # Ajouter un point à la fin si nécessaire
+    if not nom_domaine.endswith('.'):
+        nom_domaine += '.'
+    
+    # Étape 1: Requête au serveur racine
+    print("1. Requête au serveur racine")
+    tld = nom_domaine.split('.')[-2] + '.'
+    if tld in serveurs_tld:
+        serveur_tld = serveurs_tld[tld]
+        print(f"   Serveur TLD pour {tld}: {serveur_tld}")
+    else:
+        print(f"   TLD {tld} non trouvé")
+        return None
+    
+    # Étape 2: Requête au serveur TLD
+    print("2. Requête au serveur TLD")
+    if nom_domaine in serveurs_autoritatifs:
+        adresse_ip = serveurs_autoritatifs[nom_domaine]
+        print(f"   Serveur autoritatif pour {nom_domaine}: {adresse_ip}")
+        return adresse_ip
+    else:
+        print(f"   Domaine {nom_domaine} non trouvé")
+        return None
+
+# Exemple d'utilisation
+domaines = ["example.com", "google.com", "github.com", "inexistant.org"]
+
+for domaine in domaines:
+    ip = resoudre_dns(domaine)
+    if ip:
+        print(f"Résultat: {domaine} -> {ip}\n")
+    else:
+        print(f"Résultat: {domaine} -> Non résolu\n")
+
+# Simulation plus détaillée avec classes
+class ServeurDNS:
+    def __init__(self, nom, type_serveur):
+        self.nom = nom
+        self.type_serveur = type_serveur  # 'racine', 'tld', 'autoritatif'
+        self.enregistrements = {}
+    
+    def ajouter_enregistrement(self, nom, valeur):
+        self.enregistrements[nom] = valeur
+    
+    def resoudre(self, nom_domaine):
+        if nom_domaine in self.enregistrements:
+            return self.enregistrements[nom_domaine]
+        return None
+
+# Création des serveurs
+racine = ServeurDNS("Serveur Racine", "racine")
+racine.ajouter_enregistrement("com.", "Serveur TLD .com")
+racine.ajouter_enregistrement("org.", "Serveur TLD .org")
+
+tld_com = ServeurDNS("Serveur TLD .com", "tld")
+tld_com.ajouter_enregistrement("example.com.", "93.184.216.34")
+tld_com.ajouter_enregistrement("google.com.", "142.250.74.110")
+
+def resolution_detaillee(nom_domaine):
+    print(f"\n=== Résolution détaillée pour {nom_domaine} ===")
+    
+    # Requête au serveur racine
+    tld = nom_domaine.split('.')[-1] + "."
+    print(f"1. Requête au serveur racine pour TLD {tld}")
+    serveur_tld_nom = racine.resoudre(tld)
+    if not serveur_tld_nom:
+        print("   TLD non trouvé")
+        return None
+    print(f"   Redirection vers: {serveur_tld_nom}")
+    
+    # Requête au serveur TLD
+    print(f"2. Requête au {serveur_tld_nom}")
+    ip = tld_com.resoudre(nom_domaine + ".")
+    if not ip:
+        print("   Domaine non trouvé")
+        return None
+    print(f"   Résolu: {nom_domaine} -> {ip}")
+    return ip
+
+# Exemple d'utilisation
+resolution_detaillee("example.com")
+resolution_detaillee("google.com")
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Simulation simplifiée de la résolution DNS
+
+# Données des serveurs
+serveurs_racine = {
+    ".": "192.168.1.1"
+}
+
+serveurs_tld = {
+    "com.": "192.168.2.1",
+    "org.": "192.168.2.2",
+    "fr.": "192.168.2.3"
+}
+
+serveurs_autoritatifs = {
+    "example.com.": "93.184.216.34",
+    "google.com.": "142.250.74.110",
+    "github.com.": "140.82.119.4"
+}
+
+def resoudre_dns(nom_domaine):
+    print(f"Résolution DNS pour: {nom_domaine}")
+    
+    # Ajouter un point à la fin si nécessaire
+    if not nom_domaine.endswith('.'):
+        nom_domaine += '.'
+    
+    # Étape 1: Requête au serveur racine
+    print("1. Requête au serveur racine")
+    tld = nom_domaine.split('.')[-2] + '.'
+    if tld in serveurs_tld:
+        serveur_tld = serveurs_tld[tld]
+        print(f"   Serveur TLD pour {tld}: {serveur_tld}")
+    else:
+        print(f"   TLD {tld} non trouvé")
+        return None
+    
+    # Étape 2: Requête au serveur TLD
+    print("2. Requête au serveur TLD")
+    if nom_domaine in serveurs_autoritatifs:
+        adresse_ip = serveurs_autoritatifs[nom_domaine]
+        print(f"   Serveur autoritatif pour {nom_domaine}: {adresse_ip}")
+        return adresse_ip
+    else:
+        print(f"   Domaine {nom_domaine} non trouvé")
+        return None
+
+# Exemple d'utilisation
+domaines = ["example.com", "google.com", "github.com", "inexistant.org"]
+
+for domaine in domaines:
+    ip = resoudre_dns(domaine)
+    if ip:
+        print(f"Résultat: {domaine} -> {ip}\\n")
+    else:
+        print(f"Résultat: {domaine} -> Non résolu\\n")
+
+# Simulation plus détaillée avec classes
+class ServeurDNS:
+    def __init__(self, nom, type_serveur):
+        self.nom = nom
+        self.type_serveur = type_serveur  # 'racine', 'tld', 'autoritatif'
+        self.enregistrements = {}
+    
+    def ajouter_enregistrement(self, nom, valeur):
+        self.enregistrements[nom] = valeur
+    
+    def resoudre(self, nom_domaine):
+        if nom_domaine in self.enregistrements:
+            return self.enregistrements[nom_domaine]
+        return None
+
+# Création des serveurs
+racine = ServeurDNS("Serveur Racine", "racine")
+racine.ajouter_enregistrement("com.", "Serveur TLD .com")
+racine.ajouter_enregistrement("org.", "Serveur TLD .org")
+
+tld_com = ServeurDNS("Serveur TLD .com", "tld")
+tld_com.ajouter_enregistrement("example.com.", "93.184.216.34")
+tld_com.ajouter_enregistrement("google.com.", "142.250.74.110")
+
+def resolution_detaillee(nom_domaine):
+    print(f"\\n=== Résolution détaillée pour {nom_domaine} ===")
+    
+    # Requête au serveur racine
+    tld = nom_domaine.split('.')[-1] + "."
+    print(f"1. Requête au serveur racine pour TLD {tld}")
+    serveur_tld_nom = racine.resoudre(tld)
+    if not serveur_tld_nom:
+        print("   TLD non trouvé")
+        return None
+    print(f"   Redirection vers: {serveur_tld_nom}")
+    
+    # Requête au serveur TLD
+    print(f"2. Requête au {serveur_tld_nom}")
+    ip = tld_com.resoudre(nom_domaine + ".")
+    if not ip:
+        print("   Domaine non trouvé")
+        return None
+    print(f"   Résolu: {nom_domaine} -> {ip}")
+    return ip
+
+# Exemple d'utilisation
+resolution_detaillee("example.com")
+resolution_detaillee("google.com")
+`}
+/>
+
+<Callout type="info" title="TTL">
+  Le TTL (Time To Live) indique combien de temps une réponse peut être mise en cache.
+</Callout>
+
+## Quiz
+
+<Quiz
+  question="Quel enregistrement associe un nom à une autre étiquette de nom ?"
+  choices={["A", "CNAME", "NS"]}
+  answerIndex={1}
+  explanation="CNAME est un alias de nom; A/AAAA associent à une adresse, NS aux serveurs de nom."
+/>

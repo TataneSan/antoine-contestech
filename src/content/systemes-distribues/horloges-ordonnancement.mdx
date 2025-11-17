@@ -1,0 +1,176 @@
+import { CausalTimelineAnimation } from '@/components/CausalTimelineAnimation'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+
+export const processes = [
+  { id: 'a', label: 'Processus A' },
+  { id: 'b', label: 'Processus B' },
+  { id: 'c', label: 'Processus C' },
+]
+
+export const timelineEvents = [
+  { id: 'a1', processId: 'a', at: 0.05, label: 'A1', type: 'internal' },
+  { id: 'a2', processId: 'a', at: 0.25, label: 'A2', type: 'send' },
+  { id: 'a3', processId: 'a', at: 0.58, label: 'A3', type: 'internal' },
+  { id: 'a4', processId: 'a', at: 0.82, label: 'A4', type: 'receive' },
+  { id: 'b1', processId: 'b', at: 0.12, label: 'B1', type: 'internal' },
+  { id: 'b2', processId: 'b', at: 0.38, label: 'B2', type: 'receive' },
+  { id: 'b3', processId: 'b', at: 0.55, label: 'B3', type: 'send' },
+  { id: 'b4', processId: 'b', at: 0.78, label: 'B4', type: 'internal' },
+  { id: 'c1', processId: 'c', at: 0.08, label: 'C1', type: 'internal' },
+  { id: 'c2', processId: 'c', at: 0.32, label: 'C2', type: 'internal' },
+  { id: 'c3', processId: 'c', at: 0.66, label: 'C3', type: 'receive' },
+  { id: 'c4', processId: 'c', at: 0.88, label: 'C4', type: 'send' },
+]
+
+export const timelineMessages = [
+  { id: 'm1', from: 'a2', to: 'b2', label: 'm₁' },
+  { id: 'm2', from: 'b3', to: 'c3', label: 'm₂' },
+  { id: 'm3', from: 'c4', to: 'a4', label: 'm₃' },
+]
+
+export const timelineSteps = [
+  {
+    title: 'Ordre local',
+    description: 'Chaque processus impose sa propre séquence « se produit avant » (A1 → A2 → A3). Cet ordre est fiable même sans horloge globale.',
+    focusEvents: ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4', 'c1', 'c2', 'c3', 'c4'],
+  },
+  {
+    title: 'Message A → B',
+    description: 'L’envoi m₁ à A2 précède nécessairement sa réception à B2. L’ordre partiel s’étend à travers les messages.',
+    focusEvents: ['a2', 'b2'],
+    focusMessages: ['m1'],
+  },
+  {
+    title: 'Propagation causale',
+    description: 'B3 construit m₂ en se basant sur m₁. La réception C3 dépend donc transitivement de A2.',
+    focusEvents: ['a2', 'b3', 'c3'],
+    focusMessages: ['m1', 'm2'],
+  },
+  {
+    title: 'Boucle fermée',
+    description: 'm₃ ramène une information dérivée jusqu’à A4. On obtient un ordre total compatible pour résonner sur tous les événements.',
+    focusEvents: ['c4', 'a4'],
+    focusMessages: ['m3'],
+  },
+]
+
+# Horloges logiques et ordre des événements
+
+Dans un système distribué, chaque machine suit son propre quartz tandis que pauses et latence brouillent la perception du temps. S’appuyer sur l’horloge physique pour ordonner deux opérations introduit des bugs subtils ; on privilégie donc la causalité observable plutôt qu’un temps absolu.
+
+La relation « happens-before » ($\rightarrow$) formalisée par Lamport capture l’influence potentielle entre deux événements :
+
+- si deux événements appartiennent au même processus et que l’un arrive avant l’autre, alors $e_1 \rightarrow e_2$ ;
+- si un message est envoyé à $e_s$ et reçu à $e_r$, alors $e_s \rightarrow e_r$ ;
+- la relation est transitive : si $e_1 \rightarrow e_2$ et $e_2 \rightarrow e_3$, alors $e_1 \rightarrow e_3$.
+
+Deux événements sont **concurrents** lorsqu’aucun n’influence l’autre. C’est cette distinction (causalité vs concurrence) qui permet aux systèmes distribués d’accepter des mises à jour parallèles tout en résolvant les conflits de manière contrôlée.
+
+## Visualiser la causalité
+
+<CausalTimelineAnimation
+  processes={processes}
+  events={timelineEvents}
+  messages={timelineMessages}
+  steps={timelineSteps}
+/>
+
+L’animation met l’accent sur ce que l’on sait du graphe des dépendances. Aucune horloge ne nous indique l’ordre entre B1 et C1 : ils sont indépendants. En revanche, la réception de m₂ à C3 dépend d’une chaîne causale complète A2 → B2 → B3. En pratique, on construit un ordre total **compatible** avec cette relation partielle pour simplifier l’implémentation (logs ordonnés, séquenceurs). C’est précisément ce que fournit l’horloge logique de Lamport.
+
+## Pas-à-pas : calculer une horloge de Lamport
+
+<StepByStepAnimation
+  steps={[
+    'Initialisation des compteurs',
+    'Avant un événement local',
+    'Envoi de message',
+    'Réception et fusion',
+    'Ordre total et utilisation',
+  ]}
+>
+  <div>
+    Chaque processus maintient un compteur local $LC[p]$ initialisé à 0.
+  </div>
+  <div>
+    Avant chaque événement local (calcul, écriture de log), le processus incrémente $LC[p]$. L’étiquette attachée à l’événement est la nouvelle valeur.
+  </div>
+  <div>
+    Lors d’un envoi, le message transporte l’horloge courante (ex. m₁ part avec 5).
+  </div>
+  <div>
+    À la réception, on met à jour $LC[p] = \max(LC[p], ts_{message}) + 1$ pour garantir que l’événement reste postérieur.
+  </div>
+  <div>
+    Pour départager deux événements concurrents, on compare les horloges et on applique un tie-break (identifiant de processus) en cas d’égalité.
+  </div>
+</StepByStepAnimation>
+
+```python
+# Lamport clock minimaliste
+clock = {'A': 0, 'B': 0, 'C': 0}
+
+def tick(pid: str) -> int:
+    clock[pid] += 1
+    return clock[pid]
+
+def send(pid: str, payload: str):
+    ts = tick(pid)
+    return payload, ts
+
+def receive(pid: str, message):
+    payload, ts = message
+    clock[pid] = max(clock[pid], ts)
+    return tick(pid)
+```
+
+<Callout type="info" title="Tie-break déterministe">
+  Deux événements concurrents peuvent partager la même valeur logique ; on ajoute donc un identifiant unique (ex. processus) pour stabiliser les décisions de conflit et l’ordre des logs.
+</Callout>
+
+## Horloges vectorielles
+
+Les horloges de Lamport ne différencient pas les événements concurrents. Les **horloges vectorielles** gardent cette nuance en maintenant, pour chaque processus $p$, un vecteur $VC[p]$ dont l’entrée $i$ reflète la meilleure estimation du compteur du processus $i$.
+
+1. Avant un événement local, on incrémente l’entrée propre $VC[p][p]$.
+2. Lors d’un envoi, on joint le vecteur complet au message.
+3. À la réception, on effectue un maximum composant par composant, puis on incrémente son entrée propre.
+
+On compare deux vecteurs composant par composant : si celui de $e_1$ est inférieur ou égal à celui de $e_2$ et strictement inférieur pour au moins une composante, alors $e_1$ précède $e_2$ ; sinon les événements sont concurrents.
+
+```python
+from typing import List
+
+def merge_vectors(local: List[int], incoming: List[int]) -> List[int]:
+    return [max(a, b) for a, b in zip(local, incoming)]
+```
+
+### Quand les vecteurs s’imposent
+
+- Détection de causalité pour des CRDTs ou des systèmes de synchronisation optimistes : savoir que deux mises à jour sont concurrentes permet de les fusionner sans générer de faux conflits.
+- Debug distribué : tracer un incident nécessite de reconstruire la cascade d’événements qui a mené à une panne. Les vecteurs offrent cette visibilité.
+- Algorithmes de capture globale cohérente (snapshots de Chandy-Lamport) : la notion de frontière cohérente repose sur la relation happens-before.
+
+<Callout type="warning" title="Scalabilité">
+  Les vecteurs complets coûtent cher quand la population est large ou changeante. On recourt à des compressions (sites actifs, hash) au prix d’efforts supplémentaires, et l’on combine souvent vecteurs réduits et journaux ordonnés.
+</Callout>
+
+## Bonnes pratiques d’architecture
+
+- Centraliser l’ordonnancement (séquenceur, horloge hybride) uniquement si la cohérence stricte l’exige ; sinon, privilégiez les protocoles tolérant la concurrence.
+- Conservez les horodatages logiques dans les logs applicatifs pour corréler les incidents entre services.
+- Testez les algorithmes avec des délais artificiels (chaos réseau) afin de valider les hypothèses sans faire confiance au temps physique.
+
+## Quiz
+
+<Quiz
+  question="Quel critère permet d’affirmer que deux événements sont concurrents avec des horloges vectorielles ?"
+  choices={[
+    'Leur somme de composantes est identique',
+    'Leur vecteur est incomparable composant par composant',
+    'Leur composante la plus élevée est différente',
+  ]}
+  answerIndex={1}
+  explanation="Deux vecteurs incomparables indiquent qu’aucun événement ne précède l’autre : il n’existe pas de relation happens-before entre eux."
+/>

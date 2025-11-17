@@ -1,0 +1,31 @@
+import { StepRail } from '@/components/StepRail'
+import { FlowBlocks } from '@/components/FlowBlocks'
+
+# Chaos engineering
+
+On teste la résilience en provoquant des pannes contrôlées: coupures réseau, latences injectées, nœuds arrêtés. Le but n’est pas de « casser » pour le plaisir, mais de valider des hypothèses et d’améliorer les mécanismes d’auto‑réparation. Les expériences commencent petites, avec un périmètre limité et des critères de succès clairs.
+
+Les « game days » impliquent l’équipe entière. On mesure l’impact sur les SLO, on documente les leçons et on alimente une liste d’actions. Avec le temps, on automatise les expériences les plus courantes pour éviter les régressions.
+
+## Animation: boucle d’une expérience
+
+<StepRail
+  steps={[
+    { title: 'Hypothèse', caption: 'Énoncer le comportement attendu' },
+    { title: 'Expérience', caption: 'Scénario, blast radius, abort' },
+    { title: 'Exécuter', caption: 'Injection contrôlée, observabilité' },
+    { title: 'Analyser', caption: 'Comparer au SLO ; écarts' },
+    { title: 'Agir', caption: 'Correctifs et re‑tests' },
+  ]}
+  active={0}
+/>
+
+## Exemples d’expériences
+
+<FlowBlocks
+  steps={[
+    { title: 'Latence DB', caption: 'Ajouter 200 ms et observer l’API' },
+    { title: 'Perte réseau', caption: 'Drop 10% des paquets entre deux services' },
+    { title: 'Redémarrage nœud', caption: 'Kill 1 pod/VM ; vérifier rééquilibrage' },
+  ]}
+/>

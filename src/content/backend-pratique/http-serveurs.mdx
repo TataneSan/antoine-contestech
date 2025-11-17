@@ -1,0 +1,291 @@
+import { FlowBlocks } from '@/components/FlowBlocks'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# HTTP et serveurs
+
+Exposez une API claire: des routes explicites, des statuts cohérents (200/201/204/400/401/403/404/409/422/500) et des erreurs JSON structurées. Une requête se termine toujours proprement, même en cas d’exception: le client reçoit un corps stable avec un code de statut adapté et un identifiant de corrélation pour l’investigation.
+
+Exemple en pseudo‑code:
+
+```ts
+app.post('/signup', validate(SignupSchema), async (req, res) => {
+  const { email, password } = req.body
+  const hash = await hashPassword(password)
+  const user = await db.users.insert({ email, password_hash: hash })
+  const session = await createSession(user.id)
+  res.cookie('sid', session.id, { httpOnly: true, secure: true, sameSite: 'Lax' })
+  res.status(201).json({ id: user.id })
+})
+```
+
+Mini‑exercice: ajoutez un middleware d’erreurs qui transforme toute exception en JSON `{error: code, message, correlationId}` et journalise avec le même `correlationId`. Ajoutez un arrêt gracieux du serveur (SIGTERM) qui termine les connexions en cours avant de quitter.
+
+Un serveur fiable gère les délais et la pression. Les timeouts protègent des clients lents; un limiteur de débit protège des abus; des logs structurés avec un identifiant de requête simplifient le suivi. La fermeture gracieuse évite de rompre des écritures en vol et limite la corruption de données.
+
+## Animation: vie d’une requête
+
+<FlowBlocks
+  steps={[
+    { title: 'Client', caption: 'POST /signup (JSON)' },
+    { title: 'API', caption: 'Valider; hacher le mot de passe; créer l’utilisateur' },
+    { title: 'DB', caption: 'INSERT users ; renvoyer id' },
+    { title: 'API → Client', caption: '201 Created + Set‑Cookie sid sécurisé' },
+  ]}
+/>
+
+### Diagramme: timeouts et arrêt gracieux
+
+<SequenceDiagram
+  lanes={["Client", "Proxy", "API"]}
+  messages={[
+    { from: 'Client', to: 'Proxy', label: 'POST /signup', color: 'blue' },
+    { from: 'Proxy', to: 'API', label: 'Forward (timeout connect/read)' },
+    { type: 'note', from: 'API', label: 'Timeouts côté proxy et client', noteSide: 'right' },
+    { from: 'API', to: 'Proxy', label: '201 + Set‑Cookie' },
+    { from: 'Proxy', to: 'Client', label: '201' },
+    { type: 'note', from: 'API', label: 'SIGTERM reçu par l’orchestrateur', noteSide: 'right' },
+    { from: 'API', to: 'Client', label: 'SIGTERM (graceful): stop accepter, drainer, exit', color: 'emerald' },
+  ]}
+  fragments={[
+    { type: 'opt', title: 'Timeouts (connect/read)', fromRow: 1, toRow: 3, lanes: ['Proxy','API'] },
+    { type: 'region', title: 'Arrêt gracieux', fromRow: 5, toRow: 6, lanes: ['API'] },
+  ]}
+  progressive
+  showControls
+  showLegend
+/>
+
+## Atelier interactif : cycle requête–réponse
+
+<HttpLifecycleVisualizer />
+
+Bonnes pratiques à observer durant l’animation :
+- Toujours générer un identifiant de requête et le propager dans les logs et la réponse (X‑Request‑ID).
+- Réponses d’erreur stables en JSON (code machine + message humain + correlationId).
+- Cookies de session sécurisés : HttpOnly, Secure, SameSite=Lax, durée raisonnable.
+- Arrêt gracieux : cesser d’accepter, drainer les connexions, puis quitter.
+
+## Cache HTTP : HIT, MISS, 304
+
+<HTTPCacheSimulator />
+
+Conseils :
+- Préférez ETag + If‑None‑Match pour la revalidation.
+- `Cache-Control: no-store` désactive le cache (utile pour données sensibles).
+- Un `max-age` court + revalidation conditionnelle → bonne latence et cohérence.
+
+## Explorateur d’en‑têtes HTTP
+
+<HttpHeadersExplorer />
+
+Conseils pratiques :
+- Réponses API en JSON avec `Content-Type: application/json; charset=utf-8`.
+- Ajoutez `X-Request-ID` et exposez‑le côté navigateur via `Access-Control-Expose-Headers`.
+- Cookies de session: `HttpOnly; Secure; SameSite=Lax/Strict; Path=/; Max-Age=...`.
+- Cache: combinez `max-age` raisonnable + ETag pour 304 efficaces.
+
+## Limiteur de débit (Token Bucket)
+
+<RateLimiterVisualizer />
+
+Bonnes pratiques :
+- Placez un limiteur au bord (proxy/API gateway) et au niveau de l’application.
+- En dépassement, répondez `429 Too Many Requests` et indiquez `Retry-After`.
+- Combinez avec des files d’attente côté proxy et une montée/descente de trafic progressive.
+- Sur APIs sensibles, limitez par clé client, IP et éventuellement par route.
+
+## Arrêt gracieux (SIGTERM)
+
+<GracefulShutdownSimulator />
+
+Points clés :
+- Sur `SIGTERM` : cessez d’accepter, drainez les requêtes en cours, arrêtez à l’échéance.
+- Rendez vos traitements idempotents et transactionnels pour éviter les demi‑écritures.
+- Exposez un délai configurable (env/param) cohérent avec l’orchestrateur (systemd/K8s).
+- Couplé au load‑balancer pour retirer le nœud du pool avant l’arrêt.
+
+## CORS : origins, credentials et preflight
+
+<CORSExplorer />
+
+Bonnes pratiques :
+- N’utilisez JAMAIS `Access-Control-Allow-Origin: *` avec des credentials ; faites écho de l’origin autorisé et ajoutez `Vary: Origin`.
+- Préférez une liste blanche stricte d’origins, ou un wildcard de sous‑domaines contrôlé (ex. `*.example.com`).
+- Exposez uniquement les en‑têtes utiles (`Access-Control-Expose-Headers: X-Request-ID, ETag, …`).
+- Un preflight est requis si la requête n’est pas « simple » (méthodes non simples, en‑têtes personnalisés, `Content-Type` non simple).
+
+## Retry et backoff exponentiel avec jitter
+
+<RetryBackoffVisualizer />
+
+Conseils :
+- Limitez le nombre d’essais et appliquez un backoff exponentiel avec jitter (full ou decorrelated).
+- Arrêtez les retries sur erreurs non‑retryables (4xx), et utilisez des `idempotency-key` pour éviter les doublons.
+- Combinez avec un limiteur et un circuit‑breaker en amont pour protéger le service.
+
+## Exemples de code pratiques
+
+### Middleware d’erreurs (Problem Details) + corrélation
+
+```ts
+import type { Request, Response, NextFunction } from 'express'
+import { randomUUID } from 'node:crypto'
+import pino from 'pino'
+
+export const logger = pino({ level: process.env.LOG_LEVEL || 'info' })
+
+export function withRequestId(req: Request, res: Response, next: NextFunction) {
+  const traceId = req.get('x-request-id') || randomUUID()
+  res.locals.traceId = traceId
+  res.setHeader('X-Request-ID', traceId)
+  ;(req as any).logger = logger.child({ traceId })
+  next()
+}
+
+function problem(res: Response, status: number, title: string, detail?: string, extras: any = {}) {
+  const body = { type: 'about:blank', title, status, detail, traceId: res.locals.traceId, ...extras }
+  return res.status(status).json(body)
+}
+
+// Handler d’erreurs central (à monter en dernier)
+export function errorHandler(err: any, req: Request, res: Response, _next: NextFunction) {
+  const status = typeof err?.status === 'number' ? err.status : 500
+  const title = err?.title || (status === 500 ? 'Internal Server Error' : 'Error')
+  ;(req as any).logger?.error?.({ err }, 'unhandled_error')
+  return problem(res, status, title, err?.message)
+}
+
+// Exemple d’usage
+// app.use(withRequestId)
+// app.use(routes)
+// app.use(errorHandler)
+```
+
+<Callout type="info" title="Ordre des middlewares">
+  Montez d’abord les middlewares techniques (request id, parseurs), puis vos routes, et enfin le <em>error handler</em> pour capter toutes les erreurs.
+</Callout>
+
+### Timeouts côté Node/Express
+
+```ts
+import http from 'node:http'
+const server = http.createServer(app)
+
+// Évitez les clients lents: timeouts raisonnables
+server.headersTimeout = 5_000       // délai pour recevoir les en‑têtes
+server.keepAliveTimeout = 5_000     // durée d’inactivité sur connexions keep‑alive
+;(server as any).requestTimeout = 10_000 // (Node >=18) délai total d’une requête
+
+// Timeouts côté client (fetch/undici) avec AbortController
+async function getWithTimeout(url: string, ms = 5000) {
+  const ac = new AbortController()
+  const t = setTimeout(() => ac.abort(), ms)
+  try {
+    const res = await fetch(url, { signal: ac.signal })
+    return res
+  } finally {
+    clearTimeout(t)
+  }
+}
+```
+
+<Details>
+  <summary>Proxies et timeouts</summary>
+  Définissez aussi des timeouts côté proxy (connect/read) et retournez des erreurs JSON stables. Harmonisez les délais (proxy < serveur < client) pour éviter des requêtes zombi.
+</Details>
+
+### Limiteur de débit (token bucket simple)
+
+```ts
+type Bucket = { tokens: number; last: number }
+const buckets = new Map<string, Bucket>()
+
+export function rateLimit({ rate = 5, perMs = 1000, burst = 10 } = {}) {
+  return (req, res, next) => {
+    const key = req.ip // En prod: combinez clé API, IP, route
+    const now = Date.now()
+    const b: Bucket = buckets.get(key) || { tokens: burst, last: now }
+    // Refill
+    const refill = ((now - b.last) / perMs) * rate
+    b.tokens = Math.min(burst, b.tokens + refill)
+    b.last = now
+    if (b.tokens < 1) {
+      res.setHeader('Retry-After', '1')
+      return res
+        .status(429)
+        .json({ type: 'about:blank', title: 'Too Many Requests', status: 429, traceId: res.locals.traceId })
+    }
+    b.tokens -= 1
+    buckets.set(key, b)
+    next()
+  }
+}
+
+// app.use(rateLimit({ rate: 5, perMs: 1000, burst: 10 }))
+```
+
+<Callout type="warning" title="IP et proxies">
+  Ne faites confiance à <code>X‑Forwarded‑For</code> que si votre serveur connaît les proxies en amont (<code>app.set('trust proxy', true)</code>) et qu’ils sont sous votre contrôle.
+</Callout>
+
+### Arrêt gracieux (SIGTERM)
+
+```ts
+import type { Socket } from 'node:net'
+
+const PORT = process.env.PORT ? Number(process.env.PORT) : 3000
+const server = app.listen(PORT, () => logger.info({ PORT }, 'listening'))
+
+const sockets = new Set<Socket>()
+server.on('connection', (s: Socket) => {
+  sockets.add(s)
+  s.on('close', () => sockets.delete(s))
+})
+
+let shuttingDown = false
+process.on('SIGTERM', () => {
+  if (shuttingDown) return
+  shuttingDown = true
+  logger.info('SIGTERM: start draining')
+  server.close(() => {
+    logger.info('server closed cleanly')
+    process.exit(0)
+  })
+  // Deadline (30s) puis sortie forcée
+  setTimeout(() => {
+    logger.warn('forcing exit after drain deadline')
+    process.exit(1)
+  }, 30_000).unref()
+
+  // Fin polie des sockets
+  sockets.forEach((s) => s.end())
+})
+```
+
+### Endpoints de santé
+
+```ts
+app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }))
+app.get('/readyz', async (_req, res) => {
+  try {
+    await db.query('SELECT 1')
+    res.json({ ready: true })
+  } catch {
+    res.status(503).json({ ready: false })
+  }
+})
+```
+
+## Quiz rapide
+
+<Quiz
+  question="Après une création réussie d’utilisateur avec session, quel statut et format recommandez‑vous ?"
+  choices={[
+    "200 OK avec HTML",
+    "201 Created avec JSON minimal et Set-Cookie sécurisé",
+    "204 No Content sans corps",
+    "409 Conflict si l’email est libre"
+  ]}
+  answerIndex={1}
+  explanation="Une création réussie retourne 201 Created. Réponse JSON minimale (id, etc.) et cookie de session sécurisé (HttpOnly, Secure, SameSite=Lax). 409 s’applique en cas de conflit (email déjà pris)."
+/>

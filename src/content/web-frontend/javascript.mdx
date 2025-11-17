@@ -1,0 +1,46 @@
+import { StepRail } from '@/components/StepRail'
+
+# JavaScript: comportements sobres
+
+Ajoutez des comportements progressifs: ne bloquez pas le rendu avec de gros bundles, préférez déférer et scinder. Les handlers doivent être petits et idempotents.
+
+```js
+document.querySelector('form')?.addEventListener('submit', (e) => {
+  e.preventDefault()
+  const email = /** @type {HTMLInputElement} */(document.getElementById('email')).value
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    announce('Email invalide')
+    return
+  }
+  // Simuler l’envoi au serveur
+  setTimeout(() => announce('Email envoyé'), 250)
+})
+
+function announce(msg) {
+  let live = document.getElementById('live')
+  if (!live) {
+    live = document.createElement('div')
+    live.id = 'live'
+    live.setAttribute('role', 'status')
+    live.setAttribute('aria-live', 'polite')
+    document.body.appendChild(live)
+  }
+  live.textContent = msg
+}
+```
+
+Mini‑exercice: transformez un menu hamburger en composant “disclosure” accessible (ARIA, focus, ESC pour fermer).
+
+## Animation: boucle d’événements (mental model)
+
+<StepRail
+  steps={[
+    { title: 'Call stack', caption: 'Exécuter le JS synchrone' },
+    { title: 'Tasks', caption: 'Timers, I/O, events (macro‑tâches)' },
+    { title: 'Microtasks', caption: 'Promises/MutationObserver' },
+    { title: 'Render', caption: 'Reflow/paint si nécessaire' },
+  ]}
+  active={0}
+/>
+
+Erreurs fréquentes: bloquer le thread principal avec des boucles lourdes; abuser des micro‑tâches (boucles de Promises) qui affament le rendu; manipuler le DOM à chaque itération plutôt que de batcher. Une règle simple: découpez le travail, laissez le navigateur respirer et mesurez l’impact (Performance panel).

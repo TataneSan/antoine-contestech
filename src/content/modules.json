@@ -1,0 +1,147 @@
+[
+  {
+    "id": "intro-informatique",
+    "title": "Introduction à l’informatique",
+    "level": "L1"
+  },
+  {
+    "id": "algo-pensee-computationnelle",
+    "title": "Algorithmiques élémentaires & pensée computationnelle",
+    "level": "L1"
+  },
+  {
+    "id": "prog-python",
+    "title": "Programmation structurée (Python)",
+    "level": "L1"
+  },
+  {
+    "id": "maths-discretes",
+    "title": "Mathématiques discrètes de base",
+    "level": "L1"
+  },
+  {
+    "id": "archi-systemes",
+    "title": "Architecture & systèmes",
+    "level": "L1"
+  },
+  {
+    "id": "electronique-bases",
+    "title": "Fondamentaux de l’électronique",
+    "level": "L1"
+  },
+  {
+    "id": "algorithmique-1",
+    "title": "Algorithmique 1",
+    "level": "L2"
+  },
+  {
+    "id": "structures-donnees",
+    "title": "Structures de données",
+    "level": "L2"
+  },
+  {
+    "id": "poo-java",
+    "title": "POO en Java",
+    "level": "L2"
+  },
+  {
+    "id": "programmation-c",
+    "title": "Programmation C",
+    "level": "L2"
+  },
+  {
+    "id": "bases-sql",
+    "title": "Bases de données & SQL",
+    "level": "L2"
+  },
+  {
+    "id": "reseaux-web",
+    "title": "Réseaux & Web",
+    "level": "L2"
+  },
+  {
+    "id": "systemes-exploitation-l2",
+    "title": "Systèmes d’exploitation — fondations",
+    "level": "L2"
+  },
+  {
+    "id": "paradigmes-patterns",
+    "title": "Paradigmes & patterns",
+    "level": "L2"
+  },
+  {
+    "id": "automates-regex",
+    "title": "Automates & regex",
+    "level": "L2"
+  },
+  {
+    "id": "web-frontend",
+    "title": "Web frontend",
+    "level": "L2"
+  },
+  {
+    "id": "backend-pratique",
+    "title": "Backend pratique",
+    "level": "L2"
+  },
+  {
+    "id": "probabilites-stats",
+    "title": "Probabilités & statistiques",
+    "level": "L2"
+  },
+  {
+    "id": "introduction-r",
+    "title": "Introduction à R",
+    "level": "L2"
+  },
+  {
+    "id": "algo-avances",
+    "title": "Algorithmes avancés",
+    "level": "L3"
+  },
+  {
+    "id": "systemes-exploitation",
+    "title": "Systèmes d’exploitation",
+    "level": "L3"
+  },
+  {
+    "id": "compilation-wasm",
+    "title": "Compilation & langages formels",
+    "level": "L3"
+  },
+  {
+    "id": "securite-appliquee",
+    "title": "Sécurité appliquée",
+    "level": "L3"
+  },
+  {
+    "id": "projet-synthese",
+    "title": "Projet de synthèse",
+    "level": "L3"
+  },
+  {
+    "id": "unix-shell",
+    "title": "Unix & Shell",
+    "level": "L1"
+  },
+  {
+    "id": "git-collaboration",
+    "title": "Git & collaboration",
+    "level": "L1"
+  },
+  {
+    "id": "systemes-distribues",
+    "title": "Systèmes distribués",
+    "level": "L3"
+  },
+  {
+    "id": "devops-cloud",
+    "title": "DevOps & Cloud",
+    "level": "L3"
+  },
+  {
+    "id": "data-science-ml",
+    "title": "Data Science & ML",
+    "level": "L3"
+  }
+]

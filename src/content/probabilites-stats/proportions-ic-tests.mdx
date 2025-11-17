@@ -1,0 +1,45 @@
+import { StepRail } from '@/components/StepRail'
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Proportions: intervalles et tests
+
+Pour une proportion p, l’intervalle « Wald » (p±1,96√(p(1−p)/n)) est tentant mais peu fiable aux extrêmes et pour n modeste. L’intervalle de Wilson corrige ce défaut et offre de meilleures couvertures. Le message pratique est simple: préférez Wilson ou Clopper‑Pearson quand l’échantillon est petit.
+
+Tester une proportion revient à comparer une fréquence observée au modèle binomial sous H0. On calcule une p‑value exacte ou une approximation normale avec correction de continuité selon la taille. La décision s’appuie autant sur la taille d’effet attendue que sur la seule significativité; une différence minuscule peut être significative sur un gros échantillon sans intérêt pratique.
+
+## Animation: choisir l’intervalle
+
+<StepRail
+  steps={[
+    { title: 'Wald', caption: 'Simple mais fragile (extrêmes/petits n)' },
+    { title: 'Wilson', caption: 'Meilleure couverture' },
+    { title: 'Clopper‑Pearson', caption: 'Exact (binomial), conservateur' },
+  ]}
+  active={1}
+/>
+
+## Playground: IC de Wilson vs Wald
+
+<EditorPlayground
+  language="python"
+  initialCode={`# IC pour proportion p: comparaison Wald vs Wilson
+import math
+
+def ic_wald(k,n,alpha=0.05):
+    p=k/n
+    z=1.959963984540054
+    se=math.sqrt(p*(1-p)/n)
+    return (max(0,p-z*se), min(1,p+z*se))
+
+def ic_wilson(k,n,alpha=0.05):
+    z=1.959963984540054
+    p=k/n
+    denom=1+z*z/n
+    center=(p+z*z/(2*n))/denom
+    half=z*math.sqrt(p*(1-p)/n + z*z/(4*n*n))/denom
+    return (max(0,center-half), min(1,center+half))
+
+for (k,n) in [(1,10),(2,10),(5,20),(30,100)]:
+    print((k,n),'Wald=', tuple(round(x,3) for x in ic_wald(k,n)), ' Wilson=', tuple(round(x,3) for x in ic_wilson(k,n)))
+`}
+/>

@@ -1,0 +1,195 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+import { HashTableVisualizer } from '@/components/HashTableVisualizer'
+
+import { BloomFilter } from '@/components/BloomFilter'
+
+# Tables de hachage
+
+Fonctions de hachage, collisions, sondage/chaînage, et complexités moyennes/pires cas.
+
+> Objectifs d’apprentissage
+>
+> - Comprendre clé → hash → bucket, facteur de charge et redimensionnement.
+> - Comparer chaînage (separate chaining) vs adressage ouvert (linear/quadratic probing, double hashing).
+> - Identifier les cas pathologiques et choisir de bons hachages.
+
+## Animation interactive
+
+Voici une animation qui illustre le fonctionnement d'une table de hachage avec gestion des collisions par adressage ouvert :
+
+<HashTableVisualizer />
+
+## Exemple (Python — dictionnaires)
+
+<EditorPlayground
+  language="python"
+  initialCode={`d = {}\nfor i in range(5):\n    d[f"k{i}"] = i*i\nprint(d, d.get('k3'))\n`}
+/>
+
+## Exercice : Implémentation d'une table de hachage
+
+Implémentez une table de hachage simple en Python avec gestion des collisions par chaînage.
+
+### Instructions
+
+1. Créez une classe `HashTable` avec une taille fixe.
+2. Implémentez une fonction de hachage simple (par exemple, modulo la taille de la table).
+3. Utilisez des listes pour gérer les collisions (chaînage).
+4. Implémentez les méthodes `put(key, value)`, `get(key)` et `remove(key)`.
+
+### Exemple de code
+
+```python
+class HashTable:
+    def __init__(self, size=10):
+        self.size = size
+        self.table = [[] for _ in range(size)]
+    
+    def _hash(self, key):
+        return hash(key) % self.size
+    
+    def put(self, key, value):
+        index = self._hash(key)
+        bucket = self.table[index]
+        
+        # Vérifier si la clé existe déjà
+        for i, (k, v) in enumerate(bucket):
+            if k == key:
+                bucket[i] = (key, value)  # Mettre à jour
+                return
+        
+        # Ajouter une nouvelle paire clé-valeur
+        bucket.append((key, value))
+    
+    def get(self, key):
+        index = self._hash(key)
+        bucket = self.table[index]
+        
+        for k, v in bucket:
+            if k == key:
+                return v
+        
+        raise KeyError(key)
+    
+    def remove(self, key):
+        index = self._hash(key)
+        bucket = self.table[index]
+        
+        for i, (k, v) in enumerate(bucket):
+            if k == key:
+                del bucket[i]
+                return
+        
+        raise KeyError(key)
+
+# Exemple d'utilisation
+ht = HashTable()
+ht.put("nom", "Alice")
+ht.put("age", 30)
+print(ht.get("nom"))  # Alice
+ht.remove("age")
+try:
+    print(ht.get("age"))
+except KeyError:
+    print("Clé 'age' non trouvée")
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`class HashTable:
+    def __init__(self, size=10):
+        self.size = size
+        self.table = [[] for _ in range(size)]
+    
+    def _hash(self, key):
+        return hash(key) % self.size
+    
+    def put(self, key, value):
+        index = self._hash(key)
+        bucket = self.table[index]
+        
+        # Vérifier si la clé existe déjà
+        for i, (k, v) in enumerate(bucket):
+            if k == key:
+                bucket[i] = (key, value)  # Mettre à jour
+                return
+        
+        # Ajouter une nouvelle paire clé-valeur
+        bucket.append((key, value))
+    
+    def get(self, key):
+        index = self._hash(key)
+        bucket = self.table[index]
+        
+        for k, v in bucket:
+            if k == key:
+                return v
+        
+        raise KeyError(key)
+    
+    def remove(self, key):
+        index = self._hash(key)
+        bucket = self.table[index]
+        
+        for i, (k, v) in enumerate(bucket):
+            if k == key:
+                del bucket[i]
+                return
+        
+        raise KeyError(key)
+
+# Exemple d'utilisation
+ht = HashTable()
+ht.put("nom", "Alice")
+ht.put("age", 30)
+print(ht.get("nom"))  # Alice
+ht.remove("age")
+try:
+    print(ht.get("age"))
+except KeyError:
+    print("Clé 'age' non trouvée")
+`}
+/>
+
+<Callout type="warning" title="Collisions">
+  Inévitables quand l’espace de clés est plus grand que la table; gérées par chaînage (listes) ou sondage (open addressing).
+</Callout>
+
+<Callout type="info" title="Facteur de charge (load factor)">
+  α = n / m (éléments / buckets). Maintenir α dans une plage (ex: ≤ 0.75) et redimensionner ×2 pour conserver O(1) amorti.
+</Callout>
+
+<Callout type="warning" title="Fonction de hachage">
+  Une mauvaise fonction de hachage peut concentrer les clés et dégrader les performances, voire exposer à des attaques par collisions. Utilisez des fonctions solides et, côté serveur, défendez‑vous contre des données hostiles.
+</Callout>
+
+## Filtres de Bloom (approximation)
+
+<BloomFilter />
+
+Un filtre de Bloom répond « possiblement présent » ou « certainement absent ». Paramètres: m bits, n éléments, k fonctions de hachage. Le taux de faux positifs ≈ `(1 - e^{-kn/m})^k` ; pour un α donné, on choisit `k ≈ (m/n) ln 2`.
+
+<Callout type="info" title="Usages">
+  Fronts de cache, pré‑filtrage d’URL/spam, joints à large échelle. Complétez par un store exact pour les hits.
+</Callout>
+
+<Quiz
+  question="Quelle garantie un filtre de Bloom fournit‑il ?"
+  choices={["Jamais de faux négatifs (mais des faux positifs possibles)", "Présence exacte sans erreur", "Compter précisément les occurrences"]}
+  answerIndex={0}
+  explanation="Un Bloom classique n’a pas de faux négatifs, mais peut signaler à tort une présence. Pour compter, voir les Counting Bloom Filters."
+/>
+
+## Pièges fréquents
+
+Une mauvaise fonction de hachage concentre les clés et dégrade les performances vers O(n). En adressage ouvert, les suppressions nécessitent un marqueur « tombstone » pour conserver la propriété de recherche; sans lui, des éléments deviennent inaccessibles. Des clés mutables modifiées après insertion provoquent des incohérences; préférez des clés immuables. En contexte hostile (serveur), la résistance aux attaques par collisions compte autant que la vitesse moyenne; l’aléa dans le hachage ou des choix de fonctions plus robustes rendent le comportement moins prédictible pour un attaquant.
+
+## Mini‑quiz
+
+<Quiz
+  question="Quel paramètre pilote le redimensionnement ?"
+  choices={["Taille des clés", "Facteur de charge (load factor)", "Nombre de collisions récentes"]}
+  answerIndex={1}
+  explanation="On redimensionne en fonction du facteur de charge (α = n/m)."
+/>

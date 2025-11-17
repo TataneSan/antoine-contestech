@@ -1,0 +1,163 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Transactions
+
+ACID: Atomicité, Cohérence, Isolation, Durabilité. Les transactions encapsulent des modifications.
+
+> Objectifs d’apprentissage
+>
+> - Expliquer ACID avec des exemples concrets (journal, fsync, MVCC/verrous).
+> - Choisir un niveau d’isolation en fonction des anomalies à éviter.
+> - Identifier lectures sales, non répétables, phantoms et write‑skew.
+
+```sql
+begin;
+insert into users values (3, 'Charlie');
+rollback; -- annule la modification
+
+begin;
+insert into users values (3, 'Charlie');
+commit; -- valide la modification
+```
+
+## Playground
+
+<EditorPlayground
+  language="sql"
+  initialCode={`begin;\ninsert into users values (99, 'Zed');\nselect * from users;\nrollback;\nselect * from users;`}
+/>
+
+## Animation: cycle de vie d’une transaction
+
+<WALVisualizer />
+
+<StepRail
+  steps={[
+    { title: 'BEGIN', caption: 'Snapshot/version de départ selon SGBD' },
+    { title: 'Modifications', caption: 'Log/redo ; verrous ou MVCC ; isolation' },
+    { title: 'COMMIT', caption: 'Durabilité (fsync journal) ; publier versions' },
+    { title: 'ROLLBACK', caption: 'Annuler via le log en cas d’erreur' },
+  ]}
+  active={0}
+/>
+
+## Niveaux d’isolation
+
+- Read Uncommitted: peut voir des écritures non validées (rare, dangereux).
+- Read Committed: pas de lectures sales; possibles lectures non répétables.
+- Repeatable Read: empêche lectures non répétables; phantoms possibles (selon SGBD).
+- Serializable: équivalent à un ordre sériel; le plus sûr, potentiellement le plus coûteux.
+
+<Callout type="warning" title="MVCC vs verrous">
+  PostgreSQL/SQLite utilisent principalement MVCC (versions et snapshots) pour éviter les blocages de lecture.
+  D’autres SGBD se basent plus sur des verrous de lignes/plages. Le comportement des anomalies varie.
+</Callout>
+
+## Anomalies courantes (exemples)
+
+- Lectures sales: voir une écriture non validée (RU) → éviter en RC+.
+- Lectures non répétables: relecture retourne une valeur différente (RC) → éviter en RR+.
+- Phantoms: relecture d’un ensemble renvoie plus/moins de lignes (RR selon moteur) → éviter en Serializable.
+- Write‑skew: deux transactions valident ensemble des mises à jour compatibles individuellement mais violant une contrainte globale (souvent évité via verrous explicites ou Serializable).
+
+<Callout type="info" title="Quand augmenter l’isolation ?">
+  Lecture d’états financiers/rapports: RR/Serializable. Fort trafic d’updates: RC avec validations applicatives et verrous explicites ciblés.
+</Callout>
+
+## Bonnes pratiques
+
+- Rejouer en cas d’échec sérialisable: sous Serializable, des conflits légitimes entraînent des erreurs; implémentez des retries bornés.
+- Idempotence: rendez les opérations sûres à rejouer (clés uniques naturelles/synthétiques, `INSERT ... ON CONFLICT DO NOTHING/UPDATE`).
+- Petite surface: gardez les transactions courtes pour limiter la contention; évitez les appels réseau au milieu.
+- Outbox/Inbox: pour des messages/events consistants avec la BD, utilisez un pattern outbox (écrire l’événement dans la même transaction, puis publier de manière fiable).
+
+## Cas classique: write‑skew (invariant brisé)
+
+Invariant métier: « au moins une personne de garde ». Deux utilisateurs A et B décident de se retirer de la garde simultanément.
+
+```
+-- Table des gardes
+create table if not exists garde(personne text primary key, de_garde boolean);
+insert into garde(personne, de_garde) values ('A', true) on conflict(personne) do nothing;
+insert into garde(personne, de_garde) values ('B', true) on conflict(personne) do nothing;
+```
+
+Sous isolation snapshot (RR/SSI), le scénario suivant peut briser l’invariant sans verrou explicite:
+
+Session 1:
+```
+begin;
+-- voit 2 en garde
+select count(*) from garde where de_garde = true;  -- 2
+update garde set de_garde = false where personne = 'A';
+-- commit plus tard
+```
+
+Session 2 (en parallèle):
+```
+begin;
+select count(*) from garde where de_garde = true;  -- 2 (snapshot)
+update garde set de_garde = false where personne = 'B';
+commit;
+```
+
+Puis Session 1 commit → plus personne de garde. Correction:
+
+- Verrou explicite sur la ligne « sentinelle » ou sur l’ensemble concerné (SELECT … FOR UPDATE), puis re‑vérifier l’invariant.
+- Ou passer en `SERIALIZABLE` et gérer les rollbacks/retry.
+
+Exemple avec verrou:
+```
+begin;
+-- verrouiller les lignes participant à l’invariant
+select * from garde where de_garde = true for update;
+-- revérifier
+select count(*) from garde where de_garde = true;  -- encore 2
+update garde set de_garde = false where personne = 'A';
+commit;
+```
+
+### Diagramme: write‑skew (2 sessions)
+
+<SequenceDiagram
+  lanes={["Session 1", "Session 2", "SGBD"]}
+  messages={[
+    { from: 'Session 1', to: 'SGBD', label: 'BEGIN ; SELECT count(de_garde)', color: 'blue' },
+    { from: 'Session 2', to: 'SGBD', label: 'BEGIN ; SELECT count(de_garde)', color: 'blue' },
+    { from: 'Session 1', to: 'SGBD', label: "UPDATE A: de_garde=false" },
+    { from: 'Session 2', to: 'SGBD', label: "UPDATE B: de_garde=false" },
+    { from: 'Session 2', to: 'SGBD', label: 'COMMIT (invariant brisé)' },
+    { from: 'Session 1', to: 'SGBD', label: 'COMMIT (plus personne de garde)' },
+  ]}
+/>
+
+### Correction (verrou / sérialisation)
+
+<SequenceDiagram
+  lanes={["Session 1", "Session 2", "SGBD"]}
+  messages={[
+    { from: 'Session 1', to: 'SGBD', label: 'BEGIN ; SELECT ... FOR UPDATE', color: 'emerald' },
+    { from: 'SGBD', to: 'Session 1', label: 'Locks acquis' },
+    { from: 'Session 2', to: 'SGBD', label: 'BEGIN ; SELECT ... FOR UPDATE (bloque)' },
+    { from: 'Session 1', to: 'SGBD', label: 'UPDATE A ; COMMIT' },
+    { from: 'SGBD', to: 'Session 2', label: 'Débloqué ; relecture' },
+    { from: 'Session 2', to: 'SGBD', label: 'Réévaluer puis UPDATE/COMMIT' },
+  ]}
+/>
+
+## Exercice: lecture non répétable
+
+1. Session A: `begin; select balance from accounts where id=1;`
+2. Session B: `begin; update accounts set balance=balance+10 where id=1; commit;`
+3. Session A: `select balance from accounts where id=1;` → valeur différente en RC.
+
+## Quiz
+
+<Quiz
+  question="Quel niveau empêche lectures sales et non répétables, mais pas les phantoms ?"
+  choices={["Read Committed", "Repeatable Read", "Serializable"]}
+  answerIndex={1}
+  explanation="Repeatable Read stabilise les lignes relues, mais de nouvelles lignes correspondant au prédicat (phantoms) peuvent apparaître."
+/>

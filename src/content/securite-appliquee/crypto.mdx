@@ -1,0 +1,172 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Cryptographie de base
+
+À quoi ça sert: assurer confidentialité, intégrité et authenticité. Comment: hachage (SHA‑2/3), MAC (HMAC), chiffrement (symétrique/asymétrique), signatures, et pièges à éviter (ECB, IV/nonce réutilisé, mauvaise dérivation de clé).
+
+## Hash (Python)
+
+<EditorPlayground
+  language="python"
+  initialCode={`import hashlib\nmsg = b'hello'\nprint(hashlib.sha256(msg).hexdigest())\n`}
+/>
+
+## Exercice : Chiffrement symétrique avec Fernet
+
+Implémentez un système de chiffrement symétrique sécurisé en utilisant la bibliothèque Fernet de Python.
+
+### Instructions
+
+1. Utilisez `cryptography.fernet.Fernet` pour créer une clé et chiffrer/déchiffrer des messages.
+2. Générez une clé sécurisée et stockez-la de manière appropriée.
+3. Implémentez des fonctions pour chiffrer et déchiffrer des messages.
+4. Gérez les erreurs potentielles (clé invalide, message corrompu).
+
+### Exemple de code
+
+```python
+from cryptography.fernet import Fernet
+import base64
+import os
+
+def generer_cle():
+    """Génère une clé Fernet sécurisée"""
+    return Fernet.generate_key()
+
+def sauvegarder_cle(cle, fichier):
+    """Sauvegarde la clé dans un fichier"""
+    with open(fichier, 'wb') as f:
+        f.write(cle)
+
+def charger_cle(fichier):
+    """Charge la clé depuis un fichier"""
+    with open(fichier, 'rb') as f:
+        return f.read()
+
+def chiffrer_message(message, cle):
+    """Chiffre un message avec la clé donnée"""
+    f = Fernet(cle)
+    return f.encrypt(message.encode())
+
+def dechiffrer_message(token, cle):
+    """Déchiffre un message avec la clé donnée"""
+    f = Fernet(cle)
+    return f.decrypt(token).decode()
+
+# Exemple d'utilisation
+print("=== Système de chiffrement Fernet ===")
+
+# Génération et sauvegarde de la clé
+cle = generer_cle()
+sauvegarder_cle(cle, 'cle_secrete.key')
+print("Clé générée et sauvegardée")
+
+# Chargement de la clé
+cle_chargee = charger_cle('cle_secrete.key')
+print("Clé chargée")
+
+# Chiffrement d'un message
+message_original = "Ceci est un message secret!"
+print(f"Message original: {message_original}")
+
+token_chiffre = chiffrer_message(message_original, cle_chargee)
+print(f"Message chiffré: {token_chiffre}")
+
+# Déchiffrement du message
+try:
+    message_dechiffre = dechiffrer_message(token_chiffre, cle_chargee)
+    print(f"Message déchiffré: {message_dechiffre}")
+    
+    # Vérification
+    print(f"Les messages correspondent: {message_original == message_dechiffre}")
+except Exception as e:
+    print(f"Erreur de déchiffrement: {e}")
+
+# Exemple avec une mauvaise clé
+print("\n=== Test avec une mauvaise clé ===")
+mauvaise_cle = generer_cle()
+try:
+    dechiffrer_message(token_chiffre, mauvaise_cle)
+except Exception as e:
+    print(f"Erreur attendue avec mauvaise clé: {type(e).__name__}")
+
+# Nettoyage
+os.remove('cle_secrete.key')
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`from cryptography.fernet import Fernet
+import base64
+import os
+
+def generer_cle():
+    """Génère une clé Fernet sécurisée"""
+    return Fernet.generate_key()
+
+def sauvegarder_cle(cle, fichier):
+    """Sauvegarde la clé dans un fichier"""
+    with open(fichier, 'wb') as f:
+        f.write(cle)
+
+def charger_cle(fichier):
+    """Charge la clé depuis un fichier"""
+    with open(fichier, 'rb') as f:
+        return f.read()
+
+def chiffrer_message(message, cle):
+    """Chiffre un message avec la clé donnée"""
+    f = Fernet(cle)
+    return f.encrypt(message.encode())
+
+def dechiffrer_message(token, cle):
+    """Déchiffre un message avec la clé donnée"""
+    f = Fernet(cle)
+    return f.decrypt(token).decode()
+
+# Exemple d'utilisation
+print("=== Système de chiffrement Fernet ===")
+
+# Génération et sauvegarde de la clé
+cle = generer_cle()
+sauvegarder_cle(cle, 'cle_secrete.key')
+print("Clé générée et sauvegardée")
+
+# Chargement de la clé
+cle_chargee = charger_cle('cle_secrete.key')
+print("Clé chargée")
+
+# Chiffrement d'un message
+message_original = "Ceci est un message secret!"
+print(f"Message original: {message_original}")
+
+token_chiffre = chiffrer_message(message_original, cle_chargee)
+print(f"Message chiffré: {token_chiffre}")
+
+# Déchiffrement du message
+try:
+    message_dechiffre = dechiffrer_message(token_chiffre, cle_chargee)
+    print(f"Message déchiffré: {message_dechiffre}")
+    
+    # Vérification
+    print(f"Les messages correspondent: {message_original == message_dechiffre}")
+except Exception as e:
+    print(f"Erreur de déchiffrement: {e}")
+
+# Exemple avec une mauvaise clé
+print("\\n=== Test avec une mauvaise clé ===")
+mauvaise_cle = generer_cle()
+try:
+    dechiffrer_message(token_chiffre, mauvaise_cle)
+except Exception as e:
+    print(f"Erreur attendue avec mauvaise clé: {type(e).__name__}")
+
+# Nettoyage
+os.remove('cle_secrete.key')
+`}
+/>
+
+Attention: ne pas réutiliser des primitives sans schéma; préférer libs haut niveau (ex.: Fernet, NaCl).
+<Callout type="warning" title="Ne pas confondre hash et MAC">
+  Un hash seul n’authentifie pas un message. Utilisez HMAC (clé partagée) ou une signature (clé privée/publique) pour l’authenticité.
+</Callout>

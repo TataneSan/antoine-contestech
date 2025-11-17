@@ -1,0 +1,34 @@
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Idempotence et le mirage du « exactly once »
+
+Dans un réseau imparfait, les messages se perdent ou se dupliquent. La promesse « exactly once » est coûteuse et souvent illusoire; on raisonne plutôt en « at least once » avec idempotence, ou en « at most once » avec perte possible. L’idempotence rend une opération répétable sans changer le résultat final, ce qui permet des réessais sûrs.
+
+En pratique, on combine des identifiants de déduplication, un stockage d’outbox qui persiste les événements avant de les publier, et des opérations côté serveur qui vérifient l’unicité. On préfère des modèles où l’état peut être reconstruit depuis un journal d’événements, ce qui simplifie la reprise après incident et la traçabilité.
+
+## Animation: patterns concrets
+
+<StepRail
+  steps={[
+    { title: 'Idempotency‑Key', caption: 'Clé unique côté client' },
+    { title: 'Dédup serveur', caption: 'Table des requêtes traitées' },
+    { title: 'Outbox', caption: 'Écrire event dans la même TX' },
+    { title: 'Consumer', caption: 'Dédoublonner et appliquer' },
+  ]}
+  active={0}
+/>
+
+## Diagramme: création idempotente
+
+<SequenceDiagram
+  lanes={["Client", "API", "DB"]}
+  messages={[
+    { from: 'Client', to: 'API', label: 'POST /payments (Idempotency‑Key=K)', color: 'blue' },
+    { from: 'API', to: 'DB', label: 'INSERT IF NOT EXISTS key=K' },
+    { from: 'DB', to: 'API', label: 'OK → créer si nouveau' },
+    { from: 'API', to: 'Client', label: '201/200 selon existence' },
+    { from: 'Client', to: 'API', label: 'Retry (réseau)', color: 'emerald' },
+    { from: 'API', to: 'Client', label: '200 (même résultat, pas de doublon)' },
+  ]}
+/>

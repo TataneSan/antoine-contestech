@@ -1,0 +1,75 @@
+import { Callout } from '@/components/Callout'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+import { Quiz } from '@/components/Quiz'
+
+# Modules et paquets
+
+Les modules et paquets constituent les mécanismes fondamentaux de Python pour structurer un projet en unités réutilisables et testables. Un module correspond simplement à un fichier Python (.py), tandis qu'un paquet est un répertoire contenant des modules et éventuellement d'autres paquets. Cette organisation hiérarchique permet de gérer la complexité croissante des projets en séparant les responsabilités et en facilitant la maintenance et la réutilisation du code.
+
+## Importer
+
+Python offre plusieurs syntaxes d'import pour accéder aux fonctionnalités définies dans d'autres modules. L'import standard avec `import module` rend accessible tout le contenu du module via le préfixe `module.`. L'import sélectif avec `from module import nom` permet d'importer uniquement des symboles spécifiques. Enfin, la clause `as` autorise la création d'alias concis et explicites pour améliorer la lisibilité du code.
+
+```python
+import math
+from pathlib import Path as P
+import json as js
+
+print(math.sqrt(9), P('.').resolve())
+print(js.loads('{"a":1}')['a'])
+```
+
+<Callout type="info" title="Idiomes d'import">
+  - `import module` → accéder via `module.nom`.
+  - `from module import nom` → importe un symbole précis.
+  - `as` pour alias concis et explicites.
+</Callout>
+
+## Modules exécutables
+
+Un module Python peut servir à la fois de bibliothèque importable et de script exécutable. Le pattern `if __name__ == '__main__':` permet de distinguer ces deux modes d'utilisation : le code dans ce bloc ne s'exécute que si le module est lancé directement comme script principal, et non quand il est importé depuis un autre module.
+
+```python
+def main():
+    print('Hello')
+
+if __name__ == '__main__':
+    main()
+```
+
+## Paquets (dossiers)
+
+Un paquet Python est un répertoire qui contient des modules et potentiellement d'autres paquets, formant ainsi une hiérarchie. Bien que Python 3.3+ reconnaisse automatiquement les dossiers comme des paquets (namespace packages), il reste recommandé d'inclure un fichier `__init__.py` pour un contrôle explicite de l'initialisation. Les imports relatifs, bien que rares dans les scripts autonomes, utilisent la syntaxe `from .sousmod import f` pour référencer des modules au sein du même paquet.
+
+### Animation: ordre de recherche
+
+<StepByStepAnimation>
+  <div data-title="1. Module builtin" className="text-center space-y-2">
+    <div className="font-semibold">Builtins</div>
+    <div className="text-sm text-muted">Modules compilés/standards chargés en mémoire.</div>
+  </div>
+  <div data-title="2. Répertoire courant" className="text-center space-y-2">
+    <div className="font-semibold">Répertoire du script</div>
+    <div className="text-sm text-muted">`sys.path[0]`.</div>
+  </div>
+  <div data-title="3. `sys.path`" className="text-center space-y-2">
+    <div className="font-semibold">Chemins</div>
+    <div className="text-sm text-muted">site‑packages de l'environnement, variables `PYTHONPATH`.</div>
+  </div>
+</StepByStepAnimation>
+
+## Bonnes pratiques
+
+Pour maintenir un code propre et maintenable, placez tous les imports en haut du fichier, organisés en trois groupes distincts : la bibliothèque standard, les packages externes (tiers), et les modules internes au projet. Évitez l'import wildcard `from module import *` qui pollue l'espace de noms et rend difficile la traçabilité des symboles. Utilisez systématiquement des environnements virtuels (venv, poetry, conda) pour isoler les dépendances de chaque projet et éviter les conflits de versions.
+
+## Quiz
+
+<Quiz
+  question="Où Python cherche‑t‑il un module d'abord ?"
+  choices={["Dans le répertoire du script", "Dans site‑packages", "Sur le réseau"]}
+  answerIndex={0}
+  explanation="L'ordre inclut le répertoire du script (sys.path[0]) puis les emplacements configurés (site‑packages)."
+/>
+<Callout type="info" title="Absolu vs relatif">
+  Les imports absolus sont plus robustes (ancrés à la racine du package). Les relatifs (<code>from .utils import f</code>) sont utiles à l'intérieur d'un package.
+</Callout>

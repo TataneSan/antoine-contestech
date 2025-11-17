@@ -1,0 +1,279 @@
+import { AStarVisualizer } from '@/components/AStarVisualizer'
+
+# Algorithme A* (A-star)
+
+À quoi ça sert: trouver rapidement un chemin optimal en guidant Dijkstra avec une heuristique. Comment: f(n)=g(n)+h(n) avec h admissible (≤ vraie distance) et idéalement consistante pour garantir l’optimalité sans réinsertions.
+
+## Principe
+
+A* évalue les nœuds en combinant :
+- `g(n)` : le coût réel du chemin du nœud initial à n
+- `h(n)` : le coût heuristique estimé du chemin de n au nœud cible
+- `f(n) = g(n) + h(n)` : l'évaluation totale du coût du chemin passant par n
+
+L'algorithme choisit toujours le nœud avec le plus petit `f(n)` pour l'exploration.
+
+## Animation interactive
+
+Voici une animation qui illustre le fonctionnement de l'algorithme A* :
+
+<AStarVisualizer />
+
+## Implémentation en Python
+
+```python
+import heapq
+from typing import List, Tuple, Dict, Set
+
+def astar(grille: List[List[int]], depart: Tuple[int, int], arrivee: Tuple[int, int]) -> List[Tuple[int, int]]:
+    """
+    Implémentation de l'algorithme A* pour trouver le chemin le plus court dans une grille
+    
+    Args:
+        grille: 2D liste où 0 = libre, 1 = mur
+        depart: tuple (row, col) du point de départ
+        arrivee: tuple (row, col) du point d'arrivée
+    
+    Returns:
+        Liste de tuples représentant le chemin, ou [] si aucun chemin trouvé
+    """
+    
+    def heuristique(a: Tuple[int, int], b: Tuple[int, int]) -> float:
+        """Distance de Manhattan"""
+        return abs(a[0] - b[0]) + abs(a[1] - b[1])
+    
+    def voisins(pos: Tuple[int, int]) -> List[Tuple[int, int]]:
+        """Retourne les voisins valides d'une position"""
+        row, col = pos
+        candidats = [
+            (row - 1, col),  # haut
+            (row + 1, col),  # bas
+            (row, col - 1),  # gauche
+            (row, col + 1)   # droite
+        ]
+        
+        valides = []
+        for r, c in candidats:
+            if (0 <= r < len(grille) and 
+                0 <= c < len(grille[0]) and 
+                grille[r][c] == 0):  # pas un mur
+                valides.append((r, c))
+        return valides
+    
+    # Ensemble ouvert (file de priorité) et ensemble fermé (déjà explorés)
+    open_set = [(0, depart)]
+    came_from: Dict[Tuple[int, int], Tuple[int, int]] = {}
+    
+    # Coûts
+    g_score: Dict[Tuple[int, int], float] = {depart: 0}
+    f_score: Dict[Tuple[int, int], float] = {depart: heuristique(depart, arrivee)}
+    
+    closed_set: Set[Tuple[int, int]] = set()
+    
+    while open_set:
+        # Obtenir le nœud avec le plus petit f_score
+        _, current = heapq.heappop(open_set)
+        
+        # Si on a atteint la cible
+        if current == arrivee:
+            # Reconstruire le chemin
+            chemin = []
+            while current in came_from:
+                chemin.append(current)
+                current = came_from[current]
+            chemin.append(depart)
+            return chemin[::-1]  # Inverser pour avoir le chemin du départ à l'arrivée
+        
+        closed_set.add(current)
+        
+        # Explorer les voisins
+        for voisin in voisins(current):
+            if voisin in closed_set:
+                continue
+            
+            # Coût tentatif
+            tentative_g = g_score[current] + 1  # coût de 1 pour se déplacer d'une cellule
+            
+            if voisin not in g_score or tentative_g < g_score[voisin]:
+                # C'est le meilleur chemin jusqu'ici
+                came_from[voisin] = current
+                g_score[voisin] = tentative_g
+                f_score[voisin] = tentative_g + heuristique(voisin, arrivee)
+                
+                # Ajouter à l'ensemble ouvert si pas déjà présent
+                if not any(voisin == item[1] for item in open_set):
+                    heapq.heappush(open_set, (f_score[voisin], voisin))
+    
+    # Aucun chemin trouvé
+    return []
+
+# Exemple d'utilisation
+grille = [
+    [0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+    [0, 1, 0, 1, 0, 1, 1, 1, 1, 0],
+    [0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 1, 1, 1, 1, 1, 1, 1, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+]
+
+depart = (0, 0)
+arrivee = (7, 9)
+
+chemin = astar(grille, depart, arrivee)
+print("Chemin trouvé:", chemin)
+```
+
+## Propriétés
+
+### Admissibilité
+A* est **admissible** (trouve toujours la solution optimale) si l'heuristique `h(n)` est **admissible**, c'est-à-dire qu'elle ne surestime jamais le coût réel pour atteindre la cible :
+- `h(n) ≤ coût_réel(n, cible)`
+
+### Consistance
+A* est **consistant** (ou monotone) si pour chaque nœud n et chaque successeur n' de n :
+- `h(n) ≤ coût(n, n') + h(n')`
+
+Une heuristique consistante est toujours admissible.
+
+<Callout type="warning" title="Sur/sous‑estimation">
+  Une h trop faible → A* ≈ Dijkstra (correct mais plus lent). Une h qui surestime peut accélérer mais perd l’optimalité.
+</Callout>
+
+## Heuristiques courantes
+
+1. **Distance de Manhattan** : 
+   - `h = |x1 - x2| + |y1 - y2|`
+   - Pour les mouvements en 4 directions (haut, bas, gauche, droite)
+
+2. **Distance euclidienne** :
+   - `h = √[(x1 - x2)² + (y1 - y2)²]`
+   - Pour les mouvements en 8 directions
+
+3. **Distance de Chebyshev** :
+   - `h = max(|x1 - x2|, |y1 - y2|)`
+   - Pour les mouvements en 8 directions avec coût uniforme
+
+## Complexité
+
+- **Temps** : O(b^d) où b est le facteur de branchement et d la profondeur de la solution
+- **Espace** : O(b^d) - garde tous les nœuds en mémoire
+
+## Exercice : Implémentation avec pondérations
+
+Modifiez l'algorithme A* pour gérer des grilles avec des cellules pondérées (coûts différents pour se déplacer dans chaque cellule).
+
+### Instructions
+
+1. Modifiez la représentation de la grille pour inclure des poids
+2. Adaptez le calcul de g_score pour utiliser les poids
+3. Testez avec différentes heuristiques
+
+### Exemple de code
+
+```python
+import heapq
+from typing import List, Tuple, Dict, Set
+
+def astar_pondere(grille: List[List[float]], depart: Tuple[int, int], arrivee: Tuple[int, int]) -> List[Tuple[int, int]]:
+    """
+    A* pour une grille avec des poids (coûts de déplacement)
+    
+    Args:
+        grille: 2D liste de poids (0 = mur, >0 = coût de déplacement)
+        depart: tuple (row, col) du point de départ
+        arrivee: tuple (row, col) du point d'arrivée
+    """
+    
+    def heuristique(a: Tuple[int, int], b: Tuple[int, int]) -> float:
+        # Distance euclidienne pour une meilleure précision
+        return ((a[0] - b[0])**2 + (a[1] - b[1])**2)**0.5
+    
+    def voisins(pos: Tuple[int, int]) -> List[Tuple[int, int]]:
+        row, col = pos
+        candidats = [
+            (row - 1, col), (row + 1, col), 
+            (row, col - 1), (row, col + 1),
+            (row - 1, col - 1), (row - 1, col + 1),  # diagonales
+            (row + 1, col - 1), (row + 1, col + 1)
+        ]
+        
+        valides = []
+        for r, c in candidats:
+            if (0 <= r < len(grille) and 
+                0 <= c < len(grille[0]) and 
+                grille[r][c] > 0):  # pas un mur
+                valides.append((r, c))
+        return valides
+    
+    open_set = [(0, depart)]
+    came_from: Dict[Tuple[int, int], Tuple[int, int]] = {}
+    
+    g_score: Dict[Tuple[int, int], float] = {depart: 0}
+    f_score: Dict[Tuple[int, int], float] = {depart: heuristique(depart, arrivee)}
+    
+    closed_set: Set[Tuple[int, int]] = set()
+    
+    while open_set:
+        _, current = heapq.heappop(open_set)
+        
+        if current == arrivee:
+            chemin = []
+            while current in came_from:
+                chemin.append(current)
+                current = came_from[current]
+            chemin.append(depart)
+            return chemin[::-1]
+        
+        closed_set.add(current)
+        
+        for voisin in voisins(current):
+            if voisin in closed_set:
+                continue
+            
+            # Calculer le coût de déplacement
+            # Pour les mouvements diagonaux, le coût est √2 fois le poids
+            dr, dc = abs(voisin[0] - current[0]), abs(voisin[1] - current[1])
+            distance = (dr**2 + dc**2)**0.5
+            cout_deplacement = grille[voisin[0]][voisin[1]] * distance
+            
+            tentative_g = g_score[current] + cout_deplacement
+            
+            if voisin not in g_score or tentative_g < g_score[voisin]:
+                came_from[voisin] = current
+                g_score[voisin] = tentative_g
+                f_score[voisin] = tentative_g + heuristique(voisin, arrivee)
+                
+                if not any(voisin == item[1] for item in open_set):
+                    heapq.heappush(open_set, (f_score[voisin], voisin))
+    
+    return []
+
+# Exemple avec une grille pondérée
+# 0 = mur, 1 = terrain normal, 2 = terrain difficile
+grille_ponderee = [
+    [1, 1, 1, 0, 1, 1, 1, 1, 1, 1],
+    [1, 2, 1, 0, 1, 2, 2, 2, 2, 1],
+    [1, 2, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 2, 2, 2, 2, 2, 2, 2, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+]
+
+chemin_pondere = astar_pondere(grille_ponderee, (0, 0), (7, 9))
+print("Chemin pondéré:", chemin_pondere)
+```
+
+## Applications
+
+1. **Jeux vidéo** : Pathfinding pour les personnages non-joueurs (NPC)
+2. **Robotique** : Planification de trajectoire pour les robots mobiles
+3. **GPS** : Calcul d'itinéraires optimaux
+4. **IA** : Résolution de puzzles et problèmes de recherche
+5. **Réseaux** : Routage dans les réseaux de communication
+
+A* est l'un des algorithmes de recherche de chemin les plus utilisés grâce à son efficacité et son optimalité lorsqu'une heuristique admissible est utilisée.

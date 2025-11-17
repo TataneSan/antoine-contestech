@@ -1,0 +1,32 @@
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Observabilité et résilience
+
+Un système distribué vit dans l’incertitude: on doit mesurer, corréler et réagir. Les métriques tracent les tendances, les logs racontent les événements, les traces relient les services. Sur cette base, on calibre des SLO raisonnables et on automatise les réponses: réessais avec backoff, circuits ouverts, limitation de débit et dégradations acceptables pour préserver l’essentiel.
+
+La résilience se construit dès la conception: opérations idempotentes, messages dédoublonnés, timeouts réalistes et état persistant qui résiste au redémarrage. Testez régulièrement en injectant des pannes contrôlées et en vérifiant que vos tableaux de bord mettent en évidence les causes plutôt que la seule surface des symptômes.
+
+## Animation: garde‑fous de résilience
+
+<StepRail
+  steps={[
+    { title: 'Timeouts', caption: 'Toujours borner le temps d’attente' },
+    { title: 'Retries', caption: 'Retry avec backoff et jitter' },
+    { title: 'Circuit breaker', caption: 'Ouvrir après échecs, demi‑ouvert' },
+    { title: 'Bulkheads', caption: 'Isoler pour éviter l’effet domino' },
+    { title: 'Idempotence', caption: 'Actions rejouables, dédoublonnage' },
+  ]}
+  active={0}
+/>
+
+## Diagramme: client résilient
+
+<SequenceDiagram
+  lanes={["Client", "Service"]}
+  messages={[
+    { from: 'Client', to: 'Service', label: 'GET /x (timeout 200ms)', color: 'blue' },
+    { from: 'Client', to: 'Service', label: 'Retry x3 (backoff+jitter)' },
+    { from: 'Client', to: 'Service', label: 'Circuit open (fallback)' },
+  ]}
+/>

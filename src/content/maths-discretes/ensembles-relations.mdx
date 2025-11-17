@@ -1,0 +1,178 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { SetRelationExplorer } from '@/components/SetRelationExplorer'
+
+# Ensembles et relations
+
+À quoi ça sert: modéliser des collections et des liens (appartenance, ordre, équivalence) de façon rigoureuse. Comment: opérations ensemblistes, relations (réflexive, symétrique, transitive), classes d’équivalence et ordres partiels.
+
+## Opérations ensemblistes
+
+Les opérations fondamentales sur les ensembles incluent :
+- **Union** (A ∪ B) : Ensemble des éléments appartenant à A ou à B.
+- **Intersection** (A ∩ B) : Ensemble des éléments appartenant à la fois à A et à B.
+- **Différence** (A - B) : Ensemble des éléments appartenant à A mais pas à B.
+- **Complémentaire** (A̅) : Ensemble des éléments n'appartenant pas à A.
+- **Produit cartésien** (A × B) : Ensemble des paires ordonnées (a, b) où a ∈ A et b ∈ B.
+
+## Fonctions
+
+Une fonction f: A → B associe à chaque élément de l'ensemble A (domaine) un unique élément de l'ensemble B (codomaine).
+- **Injection** : Chaque élément de B a au plus un antécédent.
+- **Surjection** : Chaque élément de B a au moins un antécédent.
+- **Bijection** : Fonction qui est à la fois injective et surjective.
+
+## Relations
+
+Une relation R entre deux ensembles A et B est un sous-ensemble du produit cartésien A × B.
+
+### Relations d'équivalence
+
+Une relation R sur un ensemble A est une relation d'équivalence si elle est :
+1. **Réflexive** : ∀a ∈ A, aRa
+2. **Symétrique** : ∀a,b ∈ A, aRb ⇒ bRa
+3. **Transitive** : ∀a,b,c ∈ A, aRb ∧ bRc ⇒ aRc
+
+Les classes d'équivalence partitionnent l'ensemble A.
+
+### Relations d'ordre
+
+Une relation R sur un ensemble A est une relation d'ordre si elle est :
+1. **Réflexive** : ∀a ∈ A, aRa
+2. **Antisymétrique** : ∀a,b ∈ A, aRb ∧ bRa ⇒ a = b
+3. **Transitive** : ∀a,b,c ∈ A, aRb ∧ bRc ⇒ aRc
+
+Un ordre est **total** si deux éléments quelconques sont comparables (∀a,b ∈ A, aRb ∨ bRa).
+
+## Atelier interactif : manipuler deux ensembles
+
+Visualisez concrètement les opérations d’union, d’intersection et de différence en activant/désactivant des éléments.
+
+<SetRelationExplorer />
+
+## Exercice : Implémentation d'opérations ensemblistes en Python
+
+Implémentez les opérations ensemblistes de base en Python sans utiliser les ensembles intégrés.
+
+### Instructions
+
+1. Créez une classe `Ensemble` qui représente un ensemble d'éléments.
+2. Implémentez les méthodes suivantes :
+   - `union(other)` : Retourne l'union de deux ensembles.
+   - `intersection(other)` : Retourne l'intersection de deux ensembles.
+   - `difference(other)` : Retourne la différence de deux ensembles.
+   - `produit_cartesien(other)` : Retourne le produit cartésien de deux ensembles.
+3. Ajoutez une méthode `est_egal(other)` pour tester l'égalité d'ensembles.
+
+### Exemple de code
+
+```python
+class Ensemble:
+    def __init__(self, elements=None):
+        self.elements = elements if elements is not None else []
+    
+    def union(self, other):
+        result = Ensemble(self.elements[:])
+        for elem in other.elements:
+            if elem not in result.elements:
+                result.elements.append(elem)
+        return result
+    
+    def intersection(self, other):
+        result = Ensemble()
+        for elem in self.elements:
+            if elem in other.elements:
+                result.elements.append(elem)
+        return result
+    
+    def difference(self, other):
+        result = Ensemble()
+        for elem in self.elements:
+            if elem not in other.elements:
+                result.elements.append(elem)
+        return result
+    
+    def produit_cartesien(self, other):
+        result = Ensemble()
+        result.elements = [(a, b) for a in self.elements for b in other.elements]
+        return result
+    
+    def est_egal(self, other):
+        if len(self.elements) != len(other.elements):
+            return False
+        for elem in self.elements:
+            if elem not in other.elements:
+                return False
+        return True
+    
+    def __str__(self):
+        return "{" + ", ".join(map(str, self.elements)) + "}"
+
+# Exemple d'utilisation
+A = Ensemble([1, 2, 3])
+B = Ensemble([2, 3, 4])
+
+print("A =", A)
+print("B =", B)
+print("A ∪ B =", A.union(B))
+print("A ∩ B =", A.intersection(B))
+print("A - B =", A.difference(B))
+print("A × B =", A.produit_cartesien(B))
+print("A = B ?", A.est_egal(B))
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`class Ensemble:
+    def __init__(self, elements=None):
+        self.elements = elements if elements is not None else []
+    
+    def union(self, other):
+        result = Ensemble(self.elements[:])
+        for elem in other.elements:
+            if elem not in result.elements:
+                result.elements.append(elem)
+        return result
+    
+    def intersection(self, other):
+        result = Ensemble()
+        for elem in self.elements:
+            if elem in other.elements:
+                result.elements.append(elem)
+        return result
+    
+    def difference(self, other):
+        result = Ensemble()
+        for elem in self.elements:
+            if elem not in other.elements:
+                result.elements.append(elem)
+        return result
+    
+    def produit_cartesien(self, other):
+        result = Ensemble()
+        result.elements = [(a, b) for a in self.elements for b in other.elements]
+        return result
+    
+    def est_egal(self, other):
+        if len(self.elements) != len(other.elements):
+            return False
+        for elem in self.elements:
+            if elem not in other.elements:
+                return False
+        return True
+    
+    def __str__(self):
+        return "{" + ", ".join(map(str, self.elements)) + "}"
+
+# Exemple d'utilisation
+A = Ensemble([1, 2, 3])
+B = Ensemble([2, 3, 4])
+
+print("A =", A)
+print("B =", B)
+print("A ∪ B =", A.union(B))
+print("A ∩ B =", A.intersection(B))
+print("A - B =", A.difference(B))
+print("A × B =", A.produit_cartesien(B))
+print("A = B ?", A.est_egal(B))
+`}
+/>

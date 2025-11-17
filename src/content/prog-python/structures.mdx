@@ -1,0 +1,103 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Details } from '@/components/Details'
+
+# Structures de données
+
+Le choix de la structure de données appropriée est crucial pour modéliser efficacement votre problème et écrire un code à la fois lisible et performant. Python offre quatre structures de données principales, chacune avec ses caractéristiques propres en termes de mutabilité, d'ordre, d'unicité et de complexité des opérations : les listes, les tuples, les dictionnaires et les ensembles. Comprendre les forces et les faiblesses de chacune vous permettra de faire des choix éclairés dans vos programmes.
+
+```python
+fruits = ['pomme','banane']
+prix = {'pomme': 1.2, 'banane': 2.0}
+print(len(fruits), prix['pomme'])
+```
+
+## Listes
+
+Les listes en Python sont des structures de données mutables et ordonnées qui constituent l'un des types les plus utilisés du langage. Elles permettent de stocker des séquences d'éléments que l'on peut modifier après leur création. Les opérations courantes incluent `append()` pour ajouter un élément à la fin, `pop()` pour retirer et retourner un élément, et `sort()` pour trier la liste en place. Les slices permettent d'extraire des sous-séquences de manière élégante. Les listes sont particulièrement adaptées aux séquences modifiables et aux parcours séquentiels. Toutefois, il convient de noter que les insertions en début de liste sont coûteuses en performance, car elles nécessitent de décaler tous les éléments existants.
+
+```python
+a = [3,1,2]
+a.append(4)
+a.sort()
+print(a, a[1:])
+```
+
+## Dictionnaires
+
+Les dictionnaires sont des structures associatives qui établissent une correspondance entre des clés et des valeurs, implémentées sous forme de tables de hachage. Cette architecture leur confère des performances exceptionnelles pour les recherches par clé. Pour parcourir un dictionnaire, on dispose de trois méthodes principales : `.items()` retourne des paires clé-valeur, `.keys()` retourne les clés, et `.values()` retourne les valeurs. Une contrainte importante est que les clés doivent être immuables et hashables, ce qui exclut les listes mais permet les chaînes, les nombres et les tuples. Les dictionnaires constituent le choix idéal lorsque vous devez associer des données et y accéder rapidement par une clé identifiante.
+
+```python
+prix = {'pomme': 1.2, 'banane': 2.0}
+for fruit, p in prix.items():
+    print(fruit, p)
+```
+
+## Ensembles
+
+Les ensembles représentent des collections non ordonnées d'éléments uniques, sans aucun doublon. Ils brillent particulièrement dans deux scénarios : l'élimination automatique de doublons dans une collection, et les opérations ensemblistes classiques comme l'union, l'intersection et la différence. Grâce à leur implémentation basée sur le hachage, tester l'appartenance d'un élément se fait en temps O(1) amorti, ce qui les rend très performants pour vérifier la présence d'éléments dans une grande collection.
+
+## Tuples
+
+Les tuples sont des séquences ordonnées et immuables, souvent utilisées pour représenter des enregistrements de petite taille comme des coordonnées ou des triplets de données. Leur immuabilité les rend hashables, ce qui permet de les utiliser comme clés dans les dictionnaires, contrairement aux listes. Ils sont également idéaux pour retourner plusieurs valeurs depuis une fonction, Python permettant le déballage automatique des tuples lors de l'affectation.
+
+## Pièges fréquents
+
+Deux erreurs classiques guettent les développeurs Python débutants. La première concerne l'utilisation de valeurs par défaut mutables dans les définitions de fonctions, un sujet détaillé dans le chapitre sur les fonctions. La seconde erreur consiste à modifier une liste pendant qu'on l'itère, ce qui peut produire des comportements imprévisibles. Pour éviter ce problème, privilégiez soit la construction d'une nouvelle liste via une compréhension de liste, soit l'itération sur une copie explicite de la liste originale.
+
+```python
+s1, s2 = {1,2,3}, {2,3,4}
+print(s1 | s2, s1 & s2)
+```
+
+## Playground
+
+<EditorPlayground
+  language="python"
+  initialCode={`notes = [12, 9, 14, 7, 18]
+# courbe min/max -> 0..20
+mn, mx = min(notes), max(notes)
+scaled = [round((n-mn)/(mx-mn)*20, 1) for n in notes]
+print(scaled)
+`}
+/>
+
+## Exercices
+
+Ces exercices vous permettront d'approfondir votre maîtrise des différentes structures de données :
+
+- Implémentez un tri par sélection qui opère directement sur une liste.
+- Construisez un index inversé qui associe chaque mot à ses positions d'occurrence dans un texte.
+- Écrivez une fonction qui supprime les doublons d'une liste tout en préservant l'ordre d'apparition initial.
+- Implémentez une file avec priorité (priority queue) en utilisant un tas binaire via le module `heapq`.
+
+### Solutions (exemples)
+
+<Details summary="File avec priorité (Priority Queue)">
+
+```python
+import heapq
+
+class PriorityQueue:
+    def __init__(self):
+        self._queue = []
+        self._index = 0
+
+    def push(self, item, priority):
+        heapq.heappush(self._queue, (-priority, self._index, item))
+        self._index += 1
+
+    def pop(self):
+        return heapq.heappop(self._queue)[-1]
+
+# Exemple d'utilisation
+pq = PriorityQueue()
+pq.push('tâche 1', priority=1)
+pq.push('tâche 2', priority=3)
+pq.push('tâche 3', priority=2)
+
+print(pq.pop())  # tâche 2 (priorité la plus haute)
+print(pq.pop())  # tâche 3
+print(pq.pop())  # tâche 1
+```
+
+</Details>

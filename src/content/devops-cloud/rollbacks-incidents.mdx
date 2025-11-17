@@ -1,0 +1,28 @@
+import { StepRail } from '@/components/StepRail'
+import { FlowBlocks } from '@/components/FlowBlocks'
+
+# Rollbacks et gestion d’incidents
+
+Revenir en arrière rapidement est un gage de sérénité. On privilégie des déploiements qui peuvent s’annuler en un clic, avec des artefacts immuables et des configs versionnées. Un runbook décrit la marche à suivre, les garde‑fous et les critères de fin d’incident.
+
+La gestion d’incident sépare réponse immédiate et analyse a posteriori. Pendant l’incident, on limite les changements et on vise la restauration de service. Après, on mène une revue sans blâme, on améliore l’observabilité et on ajuste les processus pour que l’incident ne se reproduise pas.
+
+## Animations
+
+<StepRail
+  steps={[
+    { title: 'Détecter', caption: 'Alertes SLO/burn rate' },
+    { title: 'Isoler', caption: 'Basculer/limiter la portée' },
+    { title: 'Revenir', caption: 'Rollback/Feature flag' },
+    { title: 'RCA', caption: 'Sans blâme; actions suivies' },
+  ]}
+  active={0}
+/>
+
+<FlowBlocks
+  steps={[
+    { title: 'Préparer', caption: 'Artefacts immuables; scripts de rollback' },
+    { title: 'Exécuter', caption: 'Un clic; vérifs post‑rollback' },
+    { title: 'Documenter', caption: 'Runbook à jour; exercices réguliers' },
+  ]}
+/>

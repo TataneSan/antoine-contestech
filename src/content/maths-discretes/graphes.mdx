@@ -1,0 +1,279 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+import { GraphTraversalPlayground } from '@/components/GraphTraversalPlayground'
+
+# Graphes
+
+À quoi ça sert: modéliser des connexions (réseaux, dépendances, chemins) et appliquer des algorithmes génériques. Comment: représentations (liste d’adjacence/matrice), parcours (BFS/DFS), distances (Dijkstra/Bellman‑Ford), arbres couvrants (Kruskal/Prim).
+
+## Parcours BFS (liste d’adjacence)
+
+<EditorPlayground
+  language="python"
+  initialCode={`from collections import deque\nG = {1:[2,3], 2:[4], 3:[4,5], 4:[6], 5:[], 6:[]}\nstart=1; vis=set([start]); q=deque([start]); order=[]\nwhile q:\n  u=q.popleft(); order.append(u)\n  for v in G[u]:\n    if v not in vis:\n      vis.add(v); q.append(v)\nprint(order)\n`}
+/>
+
+## Parcours DFS (récursif et itératif)
+
+<EditorPlayground
+  language="python"
+  initialCode={`G = {1:[2,3], 2:[4], 3:[4,5], 4:[6], 5:[], 6:[]}\nvis=set(); order=[]\n\n# DFS récursif\ndef dfs(u):\n  vis.add(u); order.append(u)\n  for v in G[u]:\n    if v not in vis:\n      dfs(v)\n\n# Variante itérative\ndef dfs_iter(start):\n  vis=set([start]); order=[]; stack=[start]\n  while stack:\n    u=stack.pop(); order.append(u)\n    for v in reversed(G[u]):\n      if v not in vis:\n        vis.add(v); stack.append(v)\n  return order\n\n# Exemple\ndfs(1); print('rec:', order)\nprint('iter:', dfs_iter(1))\n`}
+/>
+
+### BFS vs DFS en un coup d’œil
+
+- **BFS** parcourt le graphe par couches croissantes de distance en utilisant une file (queue). Idéal pour trouver un plus court chemin dans un graphe non pondéré.
+- **DFS** suit un chemin en profondeur avec une pile ou la récursion. Utile pour détecter des cycles, faire un tri topologique ou explorer des composantes connexes.
+
+### Atelier interactif : file vs pile
+
+<GraphTraversalPlayground />
+
+## Arbres couvrants minimaux (MST)
+
+Deux approches classiques: Kruskal (tri des arêtes + union‑find) et Prim (tas sur les coupes).
+
+### Kruskal (Union‑Find)
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Kruskal — MST
+parent={}
+rank={}
+
+def find(x):
+  if parent[x]!=x:
+    parent[x]=find(parent[x])
+  return parent[x]
+
+def union(a,b):
+  ra,rb=find(a),find(b)
+  if ra==rb: return False
+  if rank[ra]<rank[rb]: ra,rb=rb,ra
+  parent[rb]=ra
+  if rank[ra]==rank[rb]: rank[ra]+=1
+  return True
+
+V={'A','B','C','D','E'}
+E=[('A','B',1),('A','C',3),('B','C',2),('B','D',4),('C','E',5),('D','E',7)]
+for v in V: parent[v]=v; rank[v]=0
+
+mst=[]; total=0
+for u,v,w in sorted(E, key=lambda e:e[2]):
+  if union(u,v): mst.append((u,v,w)); total+=w
+print('MST:', mst, 'total=', total)
+`}
+/>
+
+### Kruskal en trois étapes
+
+1. Trier les arêtes par poids croissant.
+2. Parcourir la liste et ajouter une arête si elle ne crée pas de cycle (testé via union-find ou composants connexes).
+3. Arrêter lorsque l’on a sélectionné $|V|-1$ arêtes : on obtient alors un arbre couvrant minimal.
+
+### Prim (tas binaire)
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Prim — MST depuis un sommet
+import heapq
+G = {
+  'A': {'B':1,'C':3},
+  'B': {'A':1,'C':2,'D':4},
+  'C': {'A':3,'B':2,'E':5},
+  'D': {'B':4,'E':7},
+  'E': {'C':5,'D':7}
+}
+
+start='A'
+vis=set([start])
+pq=[(w,start,v) for v,w in G[start].items()]
+heapq.heapify(pq)
+mst=[]; total=0
+while pq and len(vis)<len(G):
+  w,u,v = heapq.heappop(pq)
+  if v in vis: continue
+  vis.add(v); mst.append((u,v,w)); total+=w
+  for x,wx in G[v].items():
+    if x not in vis: heapq.heappush(pq,(wx,v,x))
+print('MST:', mst, 'total=', total)
+`}
+/>
+
+## Exercice : Algorithme de Dijkstra pour les plus courts chemins
+
+Implémentez l'algorithme de Dijkstra pour trouver les plus courts chemins depuis un sommet source dans un graphe pondéré.
+
+### Instructions
+
+1. Utilisez une file de priorité (min-heap) pour stocker les sommets à visiter.
+2. Initialisez les distances à l'infini, sauf pour le sommet source (distance 0).
+3. Pour chaque sommet, mettez à jour les distances de ses voisins si un chemin plus court est trouvé.
+4. Marquez les sommets comme visités pour éviter les traitements multiples.
+
+### Exemple de code
+
+```python
+import heapq
+from collections import defaultdict
+
+def dijkstra(graph, start):
+    # Initialisation des distances
+    distances = defaultdict(lambda: float('inf'))
+    distances[start] = 0
+    
+    # File de priorité: (distance, sommet)
+    pq = [(0, start)]
+    visited = set()
+    
+    while pq:
+        current_distance, current_vertex = heapq.heappop(pq)
+        
+        # Si déjà visité, passer
+        if current_vertex in visited:
+            continue
+            
+        visited.add(current_vertex)
+        
+        # Parcourir les voisins
+        for neighbor, weight in graph[current_vertex].items():
+            distance = current_distance + weight
+            
+            # Si un chemin plus court est trouvé
+            if distance < distances[neighbor]:
+                distances[neighbor] = distance
+                heapq.heappush(pq, (distance, neighbor))
+    
+    return dict(distances)
+
+# Exemple de graphe pondéré
+graph = {
+    'A': {'B': 4, 'C': 2},
+    'B': {'C': 1, 'D': 5},
+    'C': {'D': 8, 'E': 10},
+    'D': {'E': 2},
+    'E': {}
+}
+
+# Trouver les plus courts chemins depuis A
+distances = dijkstra(graph, 'A')
+print("Distances depuis A:", distances)
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`import heapq
+from collections import defaultdict
+
+def dijkstra(graph, start):
+    # Initialisation des distances
+    distances = defaultdict(lambda: float('inf'))
+    distances[start] = 0
+    
+    # File de priorité: (distance, sommet)
+    pq = [(0, start)]
+    visited = set()
+    
+    while pq:
+        current_distance, current_vertex = heapq.heappop(pq)
+        
+        # Si déjà visité, passer
+        if current_vertex in visited:
+            continue
+            
+        visited.add(current_vertex)
+        
+        # Parcourir les voisins
+        for neighbor, weight in graph[current_vertex].items():
+            distance = current_distance + weight
+            
+            # Si un chemin plus court est trouvé
+            if distance < distances[neighbor]:
+                distances[neighbor] = distance
+                heapq.heappush(pq, (distance, neighbor))
+    
+    return dict(distances)
+
+# Exemple de graphe pondéré
+graph = {
+    'A': {'B': 4, 'C': 2},
+    'B': {'C': 1, 'D': 5},
+    'C': {'D': 8, 'E': 10},
+    'D': {'E': 2},
+    'E': {}
+}
+
+# Trouver les plus courts chemins depuis A
+distances = dijkstra(graph, 'A')
+print("Distances depuis A:", distances)
+`}
+/>
+
+<Callout type="info" title="Complexité">
+  BFS/DFS parcourent chaque sommet/arête au plus une fois: O(|V|+|E|).
+  Dijkstra avec tas binaire: O((|V| + |E|) log |V|).
+</Callout>
+
+## Tri topologique (Kahn) et détection de cycles
+
+<EditorPlayground
+  language="python"
+  initialCode={`from collections import deque, defaultdict\n\n# Graphe orienté acyclique (DAG)\nG = { 'A':['B','C'], 'B':['D'], 'C':['D'], 'D':[] }\nindeg = defaultdict(int)\nfor u in G:\n  for v in G[u]: indeg[v]+=1\nq = deque([u for u in G if indeg[u]==0])\norder=[]\nwhile q:\n  u=q.popleft(); order.append(u)\n  for v in G[u]:\n    indeg[v]-=1\n    if indeg[v]==0: q.append(v)\nprint('topo:', order)\n\n# Détection de cycle par DFS couleurs\nW,GREY,BLACK=0,1,2\ncolor={u:W for u in G}\ncycle=False\n\ndef dfs(u):\n  global cycle\n  color[u]=GREY\n  for v in G[u]:\n    if color[v]==GREY: cycle=True\n    elif color[v]==W: dfs(v)\n  color[u]=BLACK\n\nfor u in G:\n  if color[u]==W: dfs(u)\nprint('cycle?', cycle)\n`}
+/>
+
+### Kahn en pratique
+
+1. Mettre dans la file tous les sommets de degré entrant nul.
+2. Retirer un sommet, l’ajouter à l’ordre topologique, décrémenter le degré entrant de ses successeurs.
+3. Dès qu’un successeur atteint le degré 0, l’ajouter dans la file.
+4. S’il reste des sommets avec un degré strictement positif, le graphe avait un cycle.
+
+## Notations et formules utiles
+
+- Graphe simple: `G = (V, E)` avec `|V| = n`, `|E| = m`.
+- Somme des degrés: additionner tous les degrés d’un graphe non orienté donne `2 · |E|`.
+- Matrice d’adjacence: une matrice binaire `A` de taille `n × n` où `A[i][j] = 1` si l’arête `(i, j)` existe. La puissance `A^k` permet de compter les chemins de longueur `k`.
+- Relaxation (plus courts chemins pondérés positifs): mettre à jour `d(v)` lorsque `d(u) + w(u, v)` est plus petit renforce l’invariant de Dijkstra/Bellman-Ford.
+- Complexités: `BFS/DFS = O(n + m)`; Dijkstra avec tas binaire coûte `O((n + m) · log n)`.
+
+<Reveal className="mt-4">
+  <ul>
+    <li><strong>Somme des degrés</strong> donne une vérification rapide d’un graphe non orienté.</li>
+    <li><strong>Comptage par matrices</strong>: A^k permet de compter les chemins de longueur exacte k (utile pour motifs).</li>
+    <li><strong>Relaxation</strong> est l’invariant clé derrière Dijkstra/Bellman–Ford.</li>
+  </ul>
+</Reveal>
+
+### Exemple: comptage de chemins avec A^k
+
+Soit un graphe non orienté à 4 sommets avec arêtes $E=\{(1,2),(1,3),(2,4),(3,4)\}$.
+$A$ vaut:
+
+```
+0 1 1 0
+1 0 0 1
+1 0 0 1
+0 1 1 0
+```
+
+On vérifie que $(A^2)_{1,4}=2$ (chemins de longueur 2 de 1 vers 4: 1→2→4 et 1→3→4).
+
+## Questions types d’examen
+
+- **Parcours** : prouver que BFS retourne un plus court chemin dans un graphe non pondéré (préciser l’invariant de distance). Variante : montrer que DFS détecte un cycle en couleurs.
+- **MST** : justifier que l’algorithme de Kruskal ne crée jamais de cycle et qu’il termine avec $|V|-1$ arêtes.
+- **Topologie** : expliquer pourquoi la présence d’un cycle dans un graphe orienté empêche l’existence d’un ordre topologique.
+- **Comptage** : calculer le nombre de chemins de longueur $k$ entre deux sommets via la puissance de la matrice d’adjacence.
+
+## Checklist « graphes » avant examen
+
+- Distinguer clairement les graphes non orientés/orientés et pondérés/non pondérés.
+- Savoir reconstruire un arbre BFS/DFS à partir d’un graphe et d’un sommet racine.
+- Vérifier systématiquement les hypothèses de connexité ou de pondération positive.
+- Citer l’invariant associé à chaque algorithme (frontal pour BFS, pile pour DFS, composantes pour Kruskal, clé minimale pour Prim).
+
+<Callout type="warning" title="Pièges courants">
+  - Oublier de marquer les sommets visités avant de les empiler/enfiler (risque de duplication ou de boucle infinie).
+  - Confondre la complexité de Dijkstra O((|V| + |E|) log |V|) avec celle d’un BFS: Dijkstra n’est optimal que si tous les poids sont ≥ 0.
+  - Appliquer un tri topologique à un graphe non orienté ou à un graphe orienté contenant un cycle: vérifiez toujours la DAG-ité.
+</Callout>

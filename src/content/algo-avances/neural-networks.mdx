@@ -1,0 +1,333 @@
+import { NeuralNetworkVisualizer } from '@/components/NeuralNetworkVisualizer'
+import { SingleNeuronDemo } from '@/components/SingleNeuronDemo'
+
+# Réseaux de neurones artificiels
+
+À quoi ça sert: approximer des fonctions complexes à partir de données. Comment: passage avant z=Σ(w·x)+b puis activation non linéaire, entraînement par descente de gradient et rétropropagation; éviter l’overfitting par régularisation.
+
+> Objectifs d'apprentissage
+>
+> - Expliquer le passage avant: z = Σ(w·x) + b puis a = f(z).
+> - Reconnaître les fonctions d’activation et leur rôle.
+> - Comprendre l’idée générale de la rétropropagation et de l’entraînement.
+
+## Principe
+
+Un réseau de neurones est composé de neurones artificiels (unités de calcul) organisés en couches :
+- **Couche d'entrée** : Reçoit les données
+- **Couches cachées** : Transforment les données de manière non linéaire
+- **Couche de sortie** : Produit le résultat
+
+Chaque connexion entre neurones a un **poids** qui détermine l'importance du signal transmis.
+
+## Animation interactive
+
+Voici une animation qui illustre le fonctionnement d'un réseau de neurones :
+
+<NeuralNetworkVisualizer />
+
+## Concepts fondamentaux
+
+### Neurone artificiel
+
+Un neurone artificiel reçoit des entrées, les combine linéairement, ajoute un **biais**, puis applique une **fonction d'activation** non linéaire :
+
+```
+Sortie = f(Σ(poids_i × entrée_i) + biais)
+```
+
+<SingleNeuronDemo />
+
+### Fonctions d'activation courantes
+
+1. **Sigmoïde** : `σ(x) = 1 / (1 + e^(-x))`
+   - Sortie dans [0, 1]
+   - Historiquement utilisée, mais cause des problèmes de gradient
+
+2. **ReLU** : `ReLU(x) = max(0, x)`
+   - Simple et efficace
+   - Évite le problème du gradient qui s'annule
+
+3. **Tangente hyperbolique** : `tanh(x) = (e^x - e^(-x)) / (e^x + e^(-x))`
+   - Sortie dans [-1, 1]
+   - Zéro-centrée
+
+## Implémentation en Python
+
+```python
+import numpy as np
+
+class Neurone:
+    def __init__(self, nb_entrees):
+        """Initialiser un neurone avec des poids aléatoires"""
+        self.poids = np.random.randn(nb_entrees)
+        self.biais = np.random.randn()
+    
+    def sigmoid(self, x):
+        """Fonction d'activation sigmoïde"""
+        return 1 / (1 + np.exp(-np.clip(x, -500, 500)))  # Clipping pour éviter overflow
+    
+    def forward(self, entrees):
+        """Propagation avant"""
+        somme = np.dot(self.poids, entrees) + self.biais
+        return self.sigmoid(somme)
+
+class Couche:
+    def __init__(self, nb_entrees, nb_neurones):
+        """Initialiser une couche de neurones"""
+        self.neurones = [Neurone(nb_entrees) for _ in range(nb_neurones)]
+    
+    def forward(self, entrees):
+        """Propagation avant pour toute la couche"""
+        return np.array([neurone.forward(entrees) for neurone in self.neurones])
+
+class ReseauNeurones:
+    def __init__(self, architecture):
+        """
+        Initialiser un réseau de neurones
+        architecture: liste du nombre de neurones par couche
+        """
+        self.couches = []
+        for i in range(1, len(architecture)):
+            self.couches.append(
+                Couche(architecture[i-1], architecture[i])
+            )
+    
+    def forward(self, entrees):
+        """Propagation avant à travers tout le réseau"""
+        sorties = entrees
+        for couche in self.couches:
+            sorties = couche.forward(sorties)
+        return sorties
+
+# Exemple d'utilisation
+# Architecture : 2 entrées -> 3 neurones cachés -> 1 sortie
+reseau = ReseauNeurones([2, 3, 1])
+
+# Données d'entrée
+entrees = np.array([0.5, 0.3])
+print(f"Entrées: {entrees}")
+
+# Propagation avant
+sortie = reseau.forward(entrees)
+print(f"Sortie: {sortie[0]:.4f}")
+```
+
+## Entraînement
+
+L'entraînement d'un réseau de neurones consiste à ajuster les poids pour minimiser une **fonction de perte**.
+
+### Rétropropagation du gradient
+
+1. **Propagation avant** : Calculer la sortie pour une entrée donnée
+2. **Calcul de la perte** : Comparer la sortie avec la cible
+3. **Rétropropagation** : Calculer les gradients de la perte par rapport à chaque poids
+4. **Mise à jour** : Ajuster les poids dans la direction opposée au gradient
+
+### Algorithme de rétropropagation
+
+```python
+class NeuroneEntrainable:
+    def __init__(self, nb_entrees):
+        self.poids = np.random.randn(nb_entrees) * 0.1
+        self.biais = 0.0
+        self.derivee_perte_poids = np.zeros(nb_entrees)
+        self.derivee_perte_biais = 0.0
+    
+    def sigmoid(self, x):
+        return 1 / (1 + np.exp(-np.clip(x, -500, 500)))
+    
+    def derivee_sigmoid(self, x):
+        s = self.sigmoid(x)
+        return s * (1 - s)
+    
+    def forward(self, entrees):
+        self.entrees = entrees
+        self.somme = np.dot(self.poids, entrees) + self.biais
+        self.sortie = self.sigmoid(self.somme)
+        return self.sortie
+    
+    def backward(self, derivee_perte_sortie):
+        """Calcul des gradients"""
+        derivee_sigmoid = self.derivee_sigmoid(self.somme)
+        derivee_perte_somme = derivee_perte_sortie * derivee_sigmoid
+        
+        # Gradients
+        self.derivee_perte_biais = derivee_perte_somme
+        self.derivee_perte_poids = derivee_perte_somme * self.entrees
+        
+        # Gradient pour les couches précédentes
+        derivee_perte_entrees = derivee_perte_somme * self.poids
+        return derivee_perte_entrees
+    
+    def update(self, taux_apprentissage):
+        """Mise à jour des poids"""
+        self.poids -= taux_apprentissage * self.derivee_perte_poids
+        self.biais -= taux_apprentissage * self.derivee_perte_biais
+
+# Exemple d'entraînement pour la fonction AND
+def entrainer_and():
+    # Données d'entraînement
+    X = np.array([
+        [0, 0],
+        [0, 1],
+        [1, 0],
+        [1, 1]
+    ])
+    y = np.array([0, 0, 0, 1])  # AND
+    
+    # Créer un neurone
+    neurone = NeuroneEntrainable(2)
+    taux_apprentissage = 1.0
+    
+    # Entraînement
+    for epoch in range(1000):
+        perte_totale = 0
+        
+        for i in range(len(X)):
+            # Propagation avant
+            sortie = neurone.forward(X[i])
+            
+            # Calcul de la perte (erreur quadratique)
+            erreur = sortie - y[i]
+            perte = 0.5 * erreur**2
+            perte_totale += perte
+            
+            # Rétropropagation
+            neurone.backward(erreur)
+            
+            # Mise à jour des poids
+            neurone.update(taux_apprentissage)
+        
+        # Afficher la perte moyenne
+        if epoch % 100 == 0:
+            print(f"Epoch {epoch}, Perte: {perte_totale/len(X):.4f}")
+    
+    # Tester
+    print("\nRésultats après entraînement:")
+    for i in range(len(X)):
+        sortie = neurone.forward(X[i])
+        print(f"AND({X[i]}) = {sortie:.4f} (cible: {y[i]})")
+
+entrainer_and()
+```
+
+## Exercice : Réseau pour la fonction XOR
+
+Implémentez un réseau de neurones capable d'apprendre la fonction XOR, qui ne peut pas être résolue par un seul neurone.
+
+### Instructions
+
+1. Créez un réseau avec une couche cachée
+2. Implémentez la rétropropagation pour tout le réseau
+3. Entraînez-le sur les données XOR
+
+### Exemple de code
+
+```python
+class CoucheEntrainable:
+    def __init__(self, nb_entrees, nb_neurones):
+        self.neurones = [NeuroneEntrainable(nb_entrees) for _ in range(nb_neurones)]
+    
+    def forward(self, entrees):
+        return np.array([neurone.forward(entrees) for neurone in self.neurones])
+    
+    def backward(self, derivees_perte_sorties):
+        derivees_perte_entrees = np.zeros(len(self.neurones[0].entrees))
+        
+        for i, neurone in enumerate(self.neurones):
+            derivee_perte_entree = neurone.backward(derivees_perte_sorties[i])
+            derivees_perte_entrees += derivee_perte_entree
+        
+        return derivees_perte_entrees
+    
+    def update(self, taux_apprentissage):
+        for neurone in self.neurones:
+            neurone.update(taux_apprentissage)
+
+class ReseauXOR:
+    def __init__(self):
+        # Architecture: 2 entrées -> 4 cachés -> 1 sortie
+        self.couche_cachee = CoucheEntrainable(2, 4)
+        self.couche_sortie = CoucheEntrainable(4, 1)
+    
+    def forward(self, entrees):
+        self.sortie_cachee = self.couche_cachee.forward(entrees)
+        self.sortie_finale = self.couche_sortie.forward(self.sortie_cachee)
+        return self.sortie_finale[0]
+    
+    def backward(self, erreur):
+        derivee_perte_sortie = np.array([erreur])
+        derivee_perte_cachee = self.couche_sortie.backward(derivee_perte_sortie)
+        self.couche_cachee.backward(derivee_perte_cachee)
+    
+    def update(self, taux_apprentissage):
+        self.couche_sortie.update(taux_apprentissage)
+        self.couche_cachee.update(taux_apprentissage)
+
+def entrainer_xor():
+    # Données XOR
+    X = np.array([
+        [0, 0],
+        [0, 1],
+        [1, 0],
+        [1, 1]
+    ])
+    y = np.array([0, 1, 1, 0])  # XOR
+    
+    # Créer le réseau
+    reseau = ReseauXOR()
+    taux_apprentissage = 5.0
+    
+    # Entraînement
+    for epoch in range(10000):
+        perte_totale = 0
+        
+        for i in range(len(X)):
+            # Propagation avant
+            sortie = reseau.forward(X[i])
+            
+            # Calcul de l'erreur
+            erreur = sortie - y[i]
+            perte = 0.5 * erreur**2
+            perte_totale += perte
+            
+            # Rétropropagation
+            reseau.backward(erreur)
+            
+            # Mise à jour des poids
+            reseau.update(taux_apprentissage)
+        
+        # Afficher la progression
+        if epoch % 1000 == 0:
+            print(f"Epoch {epoch}, Perte: {perte_totale/len(X):.6f}")
+    
+    # Tester
+    print("\nRésultats XOR après entraînement:")
+    for i in range(len(X)):
+        sortie = reseau.forward(X[i])
+        print(f"XOR({X[i]}) = {sortie:.4f} (cible: {y[i]})")
+
+entrainer_xor()
+```
+
+## Applications
+
+1. **Reconnaissance d'images** : Classification, détection d'objets
+2. **Traitement du langage naturel** : Traduction, génération de texte
+3. **Reconnaissance vocale** : Conversion parole-texte
+4. **Jeux** : AlphaGo, échecs
+5. **Médecine** : Diagnostic, découverte de médicaments
+6. **Finance** : Détection de fraudes, algorithmes de trading
+
+Les réseaux de neurones sont devenus omniprésents dans l'intelligence artificielle moderne, permettant des avancées spectaculaires dans de nombreux domaines.
+
+## Quiz éclair
+
+1) Quel est le rôle d’une fonction d’activation ?
+
+- Ajouter de la non‑linéarité pour modéliser des frontières complexes
+- Accélérer la multiplication matrice‑vecteur
+- Normaliser systématiquement les entrées
+
+Réponse: ajouter de la non‑linéarité.

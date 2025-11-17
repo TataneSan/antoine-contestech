@@ -1,0 +1,35 @@
+# Sécurité intégrée (DevSecOps)
+
+On déplace la sécurité en amont: gestion des secrets hors code, analyse de dépendances, SBOM et politique de vulnérabilités, règles de build reproductibles, et scans d’images avant publication. En runtime, on applique le moindre privilège, on isole les workloads et on audite les accès. Les politiques déclaratives, comme OPA pour l’admission Kubernetes, rendent les règles vérifiables.
+
+La sécurité est un flux, pas une étape finale: elle s’automatise, se mesure et s’améliore en continu. La chaîne d’approvisionnement logicielle devient un premier‑citoyen du système: provenance attestée, signature des artefacts et défense en profondeur jusqu’à la plateforme d’exécution.
+
+## Exemple: politique Gatekeeper (OPA) — registre d’images autorisé
+
+```yaml
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata: { name: k8sallowedrepos }
+spec:
+  crd:
+    spec:
+      names: { kind: K8sAllowedRepos }
+      validation: { openAPIV3Schema: { properties: { repos: { type: array, items: { type: string } } } } }
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sallowedrepos
+        violation[{"msg": msg}] {
+          image := input.review.object.spec.template.spec.containers[_].image
+          allowed := {repo | repo := input.parameters.repos[_]}
+          not startswith(image, allowed[_])
+          msg := sprintf("image %v non autorisée", [image])
+        }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sAllowedRepos
+metadata: { name: allow-ghcr }
+spec:
+  parameters:
+    repos: ["ghcr.io/acme/"]
+```

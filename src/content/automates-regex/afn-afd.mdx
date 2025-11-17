@@ -1,0 +1,387 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+import { StepRail } from '@/components/StepRail'
+
+# AFN et AFD
+
+Les automates finis sont des modèles mathématiques utilisés pour reconnaître des langages réguliers. Ils existent en deux formes principales : les automates finis déterministes (AFD) et les automates finis non déterministes (AFN).
+
+> Objectifs d’apprentissage
+>
+> - Déterminiser un AFN (subset construction) et minimiser un AFD (partitions).
+> - Distinguer langage accepté, ε‑transitions et états morts.
+> - Relier expressions régulières et automates (équivalence).
+
+## Définitions
+
+- **AFD (Automate Fini Déterministe)** : Pour chaque état et chaque symbole d'entrée, il y a exactement une transition.
+- **AFN (Automate Fini Non Déterministe)** : Pour chaque état et chaque symbole d'entrée, il peut y avoir zéro, une ou plusieurs transitions. Il peut également avoir des transitions ε (vides).
+
+## Animation: de la regex à l’AFD
+
+<StepRail
+  steps={[
+    { title: 'Regex', caption: 'Motif initial' },
+    { title: 'Thompson', caption: 'AFN via ε-transitions' },
+    { title: 'ε‑fermeture', caption: 'Ajouter les ε-reachables' },
+    { title: 'Sous‑ensembles', caption: 'AFN → AFD (états = ensembles)' },
+    { title: 'Minimisation', caption: 'Fusionner états équivalents' },
+  ]}
+  active={1}
+/>
+
+## Mini simulateur AFD (Python)
+
+<EditorPlayground
+  language="python"
+  initialCode={`# AFD binaire qui accepte les chaînes finissant par '01'
+# états: A (start), B, C (accept)
+trans = {('A','0'):'B', ('A','1'):'A', ('B','0'):'B', ('B','1'):'C', ('C','0'):'B', ('C','1'):'A'}
+acc = {'C'}
+
+def accepte(s):
+    st='A'
+    for ch in s:
+        st = trans[(st, ch)]
+    return st in acc
+
+for s in ['01','10','101','111','1101']:
+    print(s, accepte(s))
+`}
+/>
+
+## Conversion AFN→AFD (exemple simple)
+
+La conversion d'un AFN en AFD consiste à créer un nouvel automate où chaque état représente un ensemble d'états de l'AFN. Cela permet d'éliminer le non-déterminisme.
+
+### AFN simple
+
+Considérons un AFN qui reconnaît le langage `(a|b)*abb` :
+
+- États : `{0, 1, 2, 3}`
+- Alphabet : `{a, b}`
+- État initial : `0`
+- États acceptants : `{3}`
+- Transitions :
+  - `0 --ε--> 1`
+  - `0 --ε--> 2`
+  - `1 --a--> 1`
+  - `2 --b--> 2`
+  - `1 --b--> 3`
+  - `2 --b--> 3`
+
+### Conversion en AFD
+
+1. **État initial** : ε-fermeture de `{0}` = `{0, 1, 2}`
+2. **Transitions** :
+   - Sur `a` : ε-fermeture de `{1}` = `{1}` 
+   - Sur `b` : ε-fermeture de `{2, 3}` = `{2, 3}`
+3. **Nouveaux états** : `{1}`, `{2, 3}`
+4. **Continuer** jusqu'à ce que tous les états soient traités.
+
+## Animation: construction par sous-ensembles
+
+<StepRail
+  steps={[
+    { title: 'ε‑fermeture', caption: 'Initialiser avec ε‑transitions' },
+    { title: 'Par symbole', caption: 'Unir les transitions depuis chaque état' },
+    { title: 'Nouveaux états', caption: 'Chaque ensemble devient un état de l’AFD' },
+    { title: 'Itérer', caption: 'Répéter jusqu’à stabilisation' },
+  ]}
+  active={0}
+/>
+
+## Playground: minimisation d’un AFD (partitions)
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Minimisation d'un AFD par raffinement de partitions
+# AFD d'exemple sur alphabet {0,1}
+Q = {'A','B','C','D','E'}
+Sigma = {'0','1'}
+trans = {
+  ('A','0'):'B', ('A','1'):'C',
+  ('B','0'):'A', ('B','1'):'D',
+  ('C','0'):'E', ('C','1'):'C',
+  ('D','0'):'D', ('D','1'):'D',
+  ('E','0'):'E', ('E','1'):'C',
+}
+F = {'C','D'}  # états acceptants
+
+# Partition initiale: acceptants vs non-acceptants
+P = [F, Q - F]
+
+def signature(state, partition):
+    """Vers quel bloc pointe chaque symbole"""
+    sig = []
+    for a in sorted(Sigma):
+        nxt = trans[(state, a)]
+        bidx = next(i for i,blk in enumerate(partition) if nxt in blk)
+        sig.append((a, bidx))
+    return tuple(sig)
+
+changed = True
+while changed:
+    changed = False
+    newP = []
+    for block in P:
+        groups = {}
+        for s in block:
+            sig = signature(s, P)
+            groups.setdefault(sig, set()).add(s)
+        if len(groups) == 1:
+            newP.append(block)
+        else:
+            changed = True
+            newP.extend(groups.values())
+    P = newP
+
+print('Partitions minimales:', P)
+# Construire l'automate minimisé
+states = {frozenset(b) for b in P}
+start_block = next(b for b in P if 'A' in b)
+Fmin = {frozenset(b) for b in P if b & F}
+trans_min = {}
+for b in P:
+    for a in Sigma:
+        s = next(iter(b))
+        nxt = trans[(s,a)]
+        tgt = next(B for B in P if nxt in B)
+        trans_min[(frozenset(b), a)] = frozenset(tgt)
+
+print('États min:', states)
+print('État initial min:', frozenset(start_block))
+print('Acceptants min:', Fmin)
+print('Transitions min:', trans_min)
+`}
+/>
+
+## Pourquoi convertir et limites
+
+- Exécution: un AFD s’exécute en temps linéaire sans backtracking; idéal pour des validateurs et analyseurs rapides.
+- Explosion d’états: la déterminisation peut produire jusqu’à 2^n états dans le pire cas; on peut ensuite minimiser l’AFD pour réduire.
+- Choix pratique: les engins regex courants utilisent un NFA avec backtracking (et extensions). Quand la performance prime, on compile souvent vers des DFA/AFD.
+
+## Mini‑quiz
+
+<Quiz
+  question="La déterminisation transforme:"
+  choices={["Un AFD en AFN", "Un AFN en AFD", "Un AFD en grammaire"]}
+  answerIndex={1}
+  explanation="Subset construction: AFN → AFD."
+/>
+
+### Exemple (Python)
+
+```python
+# Simulateur simplifié de conversion AFN -> AFD
+# AFN pour (a|b)*abb
+
+# Transitions de l'AFN (état, symbole) -> ensemble d'états
+nfa_transitions = {
+    (0, 'ε'): {1, 2},
+    (1, 'a'): {1},
+    (1, 'b'): {3},
+    (2, 'b'): {2, 3},
+}
+
+# ε-fermeture
+def epsilon_closure(states):
+    closure = set(states)
+    stack = list(states)
+    while stack:
+        state = stack.pop()
+        if (state, 'ε') in nfa_transitions:
+            for next_state in nfa_transitions[(state, 'ε')]:
+                if next_state not in closure:
+                    closure.add(next_state)
+                    stack.append(next_state)
+    return closure
+
+# Exemple
+initial_states = {0}
+closure = epsilon_closure(initial_states)
+print("ε-fermeture de {0}:", closure)  # {0, 1, 2}
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Simulateur simplifié de conversion AFN -> AFD
+# AFN pour (a|b)*abb
+
+# Transitions de l'AFN (état, symbole) -> ensemble d'états
+nfa_transitions = {
+    (0, 'ε'): {1, 2},
+    (1, 'a'): {1},
+    (1, 'b'): {3},
+    (2, 'b'): {2, 3},
+}
+
+# ε-fermeture
+def epsilon_closure(states):
+    closure = set(states)
+    stack = list(states)
+    while stack:
+        state = stack.pop()
+        if (state, 'ε') in nfa_transitions:
+            for next_state in nfa_transitions[(state, 'ε')]:
+                if next_state not in closure:
+                    closure.add(next_state)
+                    stack.append(next_state)
+    return closure
+
+# Exemple
+initial_states = {0}
+closure = epsilon_closure(initial_states)
+print("ε-fermeture de {0}:", closure)
+`}
+/>
+
+## Exercice : Conversion d'un AFN en AFD
+
+Implémentez la conversion d'un AFN simple en AFD en utilisant la méthode de la construction des sous-ensembles.
+
+### AFN à convertir
+
+Considérons un AFN avec les transitions suivantes :
+- États : {0, 1, 2}
+- Alphabet : {a, b}
+- État initial : 0
+- États acceptants : {2}
+- Transitions :
+  - 0 --a--> {0, 1}
+  - 0 --b--> {0}
+  - 1 --b--> {2}
+
+### Instructions
+
+1. Calculez l'ε-fermeture de l'état initial (ici, pas d'ε-transitions, donc c'est {0}).
+2. Utilisez une file pour stocker les ensembles d'états à traiter.
+3. Pour chaque ensemble d'états et chaque symbole de l'alphabet, calculez l'ensemble des états atteignables.
+4. Ajoutez cet ensemble à la file s'il n'a pas encore été traité.
+5. Répétez jusqu'à ce que la file soit vide.
+
+### Exemple de code (Python)
+
+```python
+# Simulateur de conversion AFN -> AFD
+# AFN pour (a|b)*abb (simplifié)
+
+# Transitions de l'AFN (état, symbole) -> ensemble d'états
+nfa_transitions = {
+    (0, 'a'): {0, 1},
+    (0, 'b'): {0},
+    (1, 'b'): {2},
+}
+
+# Conversion en AFD
+def nfa_to_dfa(nfa_transitions, initial_state, accept_states, alphabet):
+    dfa_states = []
+    dfa_transitions = {}
+    dfa_accept_states = set()
+    
+    # File pour les ensembles d'états à traiter
+    queue = [{initial_state}]
+    dfa_states.append({initial_state})
+    
+    while queue:
+        current_states = queue.pop(0)
+        for symbol in alphabet:
+            next_states = set()
+            for state in current_states:
+                if (state, symbol) in nfa_transitions:
+                    next_states.update(nfa_transitions[(state, symbol)])
+            
+            if next_states not in dfa_states:
+                dfa_states.append(next_states)
+                queue.append(next_states)
+            
+            dfa_transitions[(frozenset(current_states), symbol)] = next_states
+            
+            # Vérifier si l'ensemble contient un état acceptant
+            if next_states & accept_states:
+                dfa_accept_states.add(frozenset(next_states))
+    
+    return dfa_states, dfa_transitions, dfa_accept_states
+
+# Exemple d'utilisation
+alphabet = {'a', 'b'}
+accept_states = {2}
+dfa_states, dfa_transitions, dfa_accept_states = nfa_to_dfa(
+    nfa_transitions, 0, accept_states, alphabet
+)
+
+print("États du AFD:", dfa_states)
+print("Transitions du AFD:", dfa_transitions)
+print("États acceptants du AFD:", dfa_accept_states)
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Simulateur de conversion AFN -> AFD
+# AFN pour (a|b)*abb (simplifié)
+
+# Transitions de l'AFN (état, symbole) -> ensemble d'états
+nfa_transitions = {
+    (0, 'a'): {0, 1},
+    (0, 'b'): {0},
+    (1, 'b'): {2},
+}
+
+# Conversion en AFD
+def nfa_to_dfa(nfa_transitions, initial_state, accept_states, alphabet):
+    dfa_states = []
+    dfa_transitions = {}
+    dfa_accept_states = set()
+    
+    # File pour les ensembles d'états à traiter
+    queue = [{initial_state}]
+    dfa_states.append({initial_state})
+    
+    while queue:
+        current_states = queue.pop(0)
+        for symbol in alphabet:
+            next_states = set()
+            for state in current_states:
+                if (state, symbol) in nfa_transitions:
+                    next_states.update(nfa_transitions[(state, symbol)])
+            
+            if next_states not in dfa_states:
+                dfa_states.append(next_states)
+                queue.append(next_states)
+            
+            dfa_transitions[(frozenset(current_states), symbol)] = next_states
+            
+            # Vérifier si l'ensemble contient un état acceptant
+            if next_states & accept_states:
+                dfa_accept_states.add(frozenset(next_states))
+    
+    return dfa_states, dfa_transitions, dfa_accept_states
+
+# Exemple d'utilisation
+alphabet = {'a', 'b'}
+accept_states = {2}
+dfa_states, dfa_transitions, dfa_accept_states = nfa_to_dfa(
+    nfa_transitions, 0, accept_states, alphabet
+)
+
+print("États du AFD:", dfa_states)
+print("Transitions du AFD:", dfa_transitions)
+print("États acceptants du AFD:", dfa_accept_states)
+`}
+/>
+
+## Minimisation (intuitions)
+
+La minimisation d'un AFD consiste à fusionner les états équivalents pour obtenir un automate avec le nombre minimal d'états.
+
+### Étapes générales
+1. **Supprimer les états inaccessibles**.
+2. **Partitionner les états** en deux ensembles : acceptants et non acceptants.
+3. **Raffiner les partitions** jusqu'à ce qu'aucun état ne puisse être distingué d'un autre dans la même partition.
+
+<Callout type="info" title="Complexité">
+- Simulation AFD : O(n) où n est la longueur de l'entrée.
+- Conversion AFN→AFD : Peut entraîner une explosion exponentielle du nombre d'états dans le pire cas.
+- Minimisation AFD : O(n log n) où n est le nombre d'états.
+</Callout>

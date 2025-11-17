@@ -1,0 +1,199 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { StepRail } from '@/components/StepRail'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+
+# Indexes
+
+Accélèrent la recherche au prix d'espace et de coûts d'écriture. Ils servent surtout aux clauses `WHERE`, `JOIN` et tri.
+
+> Objectifs d’apprentissage
+>
+> - Concevoir des index utiles: colonnes filtrantes, ordre (égalité → range), couverture.
+> - Comprendre SARGability: écrire des prédicats indexables et éviter les fonctions sur colonnes.
+> - Mesurer les compromis: espace, coût d’insertion/MAJ, maintien de la statistique.
+
+```sql
+create table t(id int, x int);
+insert into t values (1,10),(2,20),(3,30);
+create index if not exists idx_t_x on t(x);
+-- La requête peut utiliser l'index sur x
+select * from t where x >= 20;
+```
+
+Note: Dans SQLite en WASM, on ne peut pas inspecter facilement le plan d’exécution, mais le principe reste valable.
+
+## Règles pratiques (SARGability)
+
+- Éviter les fonctions sur la colonne indexée côté gauche: `where date(ts) = '2024-09-01'` empêche l’index. Préférer des bornes: `where ts >= '2024-09-01' and ts < '2024-09-02'`.
+- `LIKE 'prefix%'` utilise un index; `LIKE '%suffix'` non (sauf index spécialisés).
+- Casts implicites peuvent casser l’index (ex: comparer `int` à `text`). Harmoniser les types.
+- Conditions combinées sur (a,b): l’index `(a,b)` aide pour `a=?` et `a=? and b between ...`; l’ordre compte.
+
+## Index composites et couverture
+
+- Ordre des colonnes: placez d’abord celles testées par égalité (`=` ou `IN`), puis range (`>`/`<`/`BETWEEN`), puis tri (`ORDER BY`).
+- Index couvrant: inclure toutes les colonnes lues (selon moteur: colonnes incluses) pour éviter les lookups.
+- Sélectivité: privilégier les colonnes très discriminantes (haute cardinalité) pour maximiser le gain.
+
+<Callout type="info" title="Coûts d’écriture">
+  Chaque `INSERT/UPDATE/DELETE` met à jour les index concernés. Trop d’index ralentissent l’écriture et les migrations; supprimez ceux non utilisés.
+</Callout>
+
+## Quand ne pas indexer
+
+- Colonnes à faible cardinalité (peu de valeurs distinctes) utilisées seules dans `WHERE` (ex.: booléen) — peu sélectif; combinez avec d’autres colonnes ou index partiels.
+- Tables toutes petites — le scan séquentiel est souvent plus rapide et plus simple.
+- Colonnes très souvent mises à jour si l’index n’apporte pas de gain réel.
+
+## Types d’index (aperçu)
+
+- B‑Tree: par défaut, efficace pour égalité et plages ordonnées; supporte `ORDER BY`.
+- Hash: égalité seulement (selon moteur); pas d’ordre.
+- GIN/GiST (PostgreSQL): pour documents, tableaux, recherche plein‑texte, géo. Choisir selon le type et les opérateurs.
+
+## Statistiques et plans
+
+Les moteurs s’appuient sur des statistiques (histogrammes, NDV). Des stats obsolètes peuvent conduire à des plans sous‑optimaux. Exécutez l’analyse/`ANALYZE` périodiquement si votre moteur le requiert.
+
+## Playground
+
+<EditorPlayground
+  language="sql"
+  initialCode={`create table t(id int, x int);
+insert into t values (1,10),(2,20),(3,30);
+create index if not exists idx_t_x on t(x);
+select * from t where x >= 20;`}
+/>
+
+## Quiz éclair
+
+1) Laquelle de ces clauses favorise l’usage d’un index `(ts)` ?
+
+- `where date(ts) = '2025-01-01'`
+- `where ts >= '2025-01-01' and ts < '2025-01-02'`
+- `where strftime('%Y', ts) = '2025'`
+
+Réponse: bornes sur `ts` (seconde option).
+
+## Animation: recherche via B-Tree (concept)
+
+<StepRail
+  steps={[
+    { title: 'Page racine', caption: 'Choix de la branche selon les clés' },
+    { title: 'Descente', caption: '2–4 lectures log(N) jusqu’à la feuille' },
+    { title: 'Feuille', caption: 'Trouver le range de clés (≥/=)' },
+    { title: 'Lookup table', caption: 'Aller lire les lignes si non couvert' },
+    { title: 'Couvrant', caption: 'Tout dans l’index → pas de lookup' },
+  ]}
+  active={2}
+/>
+
+## Pas‑à‑pas: couvrant vs lookup
+
+<StepByStepAnimation steps={["Recherche", "Lookup table", "Couvrant", "Tri"]}>
+  <div data-title="Recherche">Un index <code>(a)</code> permet de localiser rapidement les lignes pour <code>where a=?</code> ou <code>a&gt;=</code>…</div>
+  <div data-title="Lookup table">Si le <code>SELECT</code> lit des colonnes hors index, le moteur doit suivre les pointeurs (lookup) vers la table: coût I/O supplémentaire.</div>
+  <div data-title="Couvrant">Si toutes les colonnes lues sont dans l’index (index couvrant), l’accès se fait sans lookup (seulement l’index).</div>
+  <div data-title="Tri">Un index ordonné peut éviter un tri explicite si l’<code>ORDER BY</code> correspond au préfixe de l’index.</div>
+</StepByStepAnimation>
+
+## Mini‑lab: ordre des colonnes d’un index composite
+
+Objectif: essayer des requêtes du type <code>where user_id=? and created_at between ... order by created_at</code>.
+
+1) Créez un index <code>(created_at, user_id)</code> et observez les requêtes qui en tirent parti ou non.
+2) Inversez l’ordre <code>(user_id, created_at)</code> et comparez LA compatibilité avec égalité→plage→tri.
+
+<Callout type="info" title="Principe">
+  Placez d’abord les colonnes testées par égalité, puis celles en plage, puis celles utilisées au tri. Les prédicats doivent être SARGables (pas de fonction sur colonne).
+</Callout>
+
+## Exercice : Comparaison de performances avec et sans index
+
+Comparez les performances de requêtes SQL avec et sans index sur une table de grande taille.
+
+### Instructions
+
+1. Créez une table avec un grand nombre d'enregistrements.
+2. Exécutez une requête de recherche sans index et mesurez le temps.
+3. Créez un index approprié et réexécutez la même requête.
+4. Comparez les performances et expliquez les différences.
+
+### Exemple de requête
+
+```sql
+-- Création d'une table de test avec beaucoup de données
+create table test_performance(id int, name text, category int);
+
+-- Insertion de données de test (simulation)
+WITH RECURSIVE
+  cnt(x) AS (
+     SELECT 1
+     UNION ALL
+     SELECT x+1 FROM cnt
+     LIMIT 10000
+  )
+INSERT INTO test_performance 
+SELECT x, 'Name' || x, x % 100 FROM cnt;
+
+-- Requête sans index
+-- Note: Dans SQLite, nous ne pouvons pas mesurer le temps directement,
+-- mais nous pouvons observer la différence en créant un index
+select count(*) from test_performance where category = 50;
+
+-- Création d'un index sur category
+create index idx_test_category on test_performance(category);
+
+-- Même requête avec index
+select count(*) from test_performance where category = 50;
+
+-- Index composites
+-- Création d'un index sur plusieurs colonnes
+create index idx_test_name_category on test_performance(name, category);
+
+-- Requête utilisant l'index composite
+select * from test_performance 
+where name like 'Name5%' and category = 50;
+
+-- Suppression d'un index
+drop index if exists idx_test_category;
+
+-- Vérification des index existants (si supporté)
+-- Note: Cette commande peut ne pas fonctionner dans SQLite WASM
+-- .indexes test_performance
+```
+
+<EditorPlayground
+  language="sql"
+  initialCode={`-- Création d'une table de test avec beaucoup de données
+create table test_performance(id int, name text, category int);
+
+-- Insertion de données de test (simulation)
+WITH RECURSIVE
+  cnt(x) AS (
+     SELECT 1
+     UNION ALL
+     SELECT x+1 FROM cnt
+     LIMIT 10000
+  )
+INSERT INTO test_performance 
+SELECT x, 'Name' || x, x % 100 FROM cnt;
+
+-- Requête sans index
+select count(*) from test_performance where category = 50;
+
+-- Création d'un index sur category
+create index idx_test_category on test_performance(category);
+
+-- Même requête avec index
+select count(*) from test_performance where category = 50;
+
+-- Index composites
+-- Création d'un index sur plusieurs colonnes
+create index idx_test_name_category on test_performance(name, category);
+
+-- Requête utilisant l'index composite
+select * from test_performance 
+where name like 'Name5%' and category = 50;
+`}
+/>

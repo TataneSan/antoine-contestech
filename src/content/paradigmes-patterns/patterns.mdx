@@ -1,0 +1,357 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { StepRail } from '@/components/StepRail'
+
+# Patrons de conception
+
+À quoi ça sert: disposer de solutions éprouvées à des problèmes récurrents. Comment: appliquer un pattern quand son contexte/forces/faiblesses s’alignent, et mesurer le coût en complexité. Toujours préférer des interfaces petites et la composition.
+
+## Carte rapide des patterns (usage typique)
+
+<StepRail
+  steps={[
+    { title: 'Stratégie', caption: 'Comportement interchangeable (politiques)' },
+    { title: 'Observateur', caption: 'Réagir aux changements (events)' },
+    { title: 'Fabrique', caption: 'Déléguer la création' },
+    { title: 'Décorateur', caption: 'Ajouter des responsabilités' },
+    { title: 'Adaptateur', caption: 'Adapter une interface existante' },
+  ]}
+  active={0}
+/>
+
+## Pattern Stratégie
+
+Le pattern **Stratégie** permet de définir une famille d'algorithmes, de les encapsuler et de les rendre interchangeables. Cela permet de modifier le comportement d'un algorithme sans changer le code client.
+
+### Exemple (Python)
+
+```python
+from abc import ABC, abstractmethod
+
+# Interface commune
+class Strategy(ABC):
+    @abstractmethod
+    def do_operation(self, a, b):
+        pass
+
+# Implémentations concrètes
+class AddStrategy(Strategy):
+    def do_operation(self, a, b):
+        return a + b
+
+class SubStrategy(Strategy):
+    def do_operation(self, a, b):
+        return a - b
+
+# Contexte
+class Calculator:
+    def __init__(self, strategy: Strategy):
+        self.strategy = strategy
+    
+    def execute(self, a, b):
+        return self.strategy.do_operation(a, b)
+
+# Utilisation
+calc = Calculator(AddStrategy())
+print(calc.execute(5, 3))  # 8
+
+calc.strategy = SubStrategy()
+print(calc.execute(5, 3))  # 2
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`from abc import ABC, abstractmethod
+
+class Strategy(ABC):
+    @abstractmethod
+    def do_operation(self, a, b):
+        pass
+
+class AddStrategy(Strategy):
+    def do_operation(self, a, b):
+        return a + b
+
+class SubStrategy(Strategy):
+    def do_operation(self, a, b):
+        return a - b
+
+class Calculator:
+    def __init__(self, strategy: Strategy):
+        self.strategy = strategy
+    
+    def execute(self, a, b):
+        return self.strategy.do_operation(a, b)
+
+calc = Calculator(AddStrategy())
+print(calc.execute(5, 3))
+`}
+/>
+
+## Pattern Observateur
+
+Le pattern **Observateur** définit une dépendance un-à-plusieurs entre objets, de sorte que lorsqu'un objet change d'état, tous ses dépendants en sont notifiés automatiquement.
+
+### Exemple (Python)
+
+```python
+class Subject:
+    def __init__(self):
+        self._observers = []
+        self._state = None
+
+    def attach(self, observer):
+        self._observers.append(observer)
+
+    def notify(self):
+        for observer in self._observers:
+            observer.update(self._state)
+
+    def set_state(self, state):
+        self._state = state
+        self.notify()
+
+class Observer:
+    def update(self, state):
+        pass
+
+class ConcreteObserver(Observer):
+    def update(self, state):
+        print(f"Nouvel état reçu: {state}")
+
+# Utilisation
+subject = Subject()
+observer = ConcreteObserver()
+subject.attach(observer)
+subject.set_state("Hello World")
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`class Subject:
+    def __init__(self):
+        self._observers = []
+        self._state = None
+
+    def attach(self, observer):
+        self._observers.append(observer)
+
+    def notify(self):
+        for observer in self._observers:
+            observer.update(self._state)
+
+    def set_state(self, state):
+        self._state = state
+        self.notify()
+
+class Observer:
+    def update(self, state):
+        pass
+
+class ConcreteObserver(Observer):
+    def update(self, state):
+        print(f"Nouvel état reçu: {state}")
+
+subject = Subject()
+observer = ConcreteObserver()
+subject.attach(observer)
+subject.set_state("Hello World")
+`}
+/>
+
+## Pattern Fabrique
+
+Le pattern **Fabrique** définit une interface pour créer un objet, mais laisse les sous-classes décider quelle classe instancier. Il permet de déléguer l'instanciation aux sous-classes.
+
+### Exemple (Python)
+
+```python
+from abc import ABC, abstractmethod
+
+class Product(ABC):
+    @abstractmethod
+    def operation(self):
+        pass
+
+class ConcreteProductA(Product):
+    def operation(self):
+        return "Produit A"
+
+class ConcreteProductB(Product):
+    def operation(self):
+        return "Produit B"
+
+class Creator(ABC):
+    @abstractmethod
+    def factory_method(self) -> Product:
+        pass
+
+    def some_operation(self):
+        product = self.factory_method()
+        return f"Créateur: Le même code du créateur vient de fonctionner avec {product.operation()}"
+
+class ConcreteCreatorA(Creator):
+    def factory_method(self) -> Product:
+        return ConcreteProductA()
+
+class ConcreteCreatorB(Creator):
+    def factory_method(self) -> Product:
+        return ConcreteProductB()
+
+# Utilisation
+creator_a = ConcreteCreatorA()
+print(creator_a.some_operation())
+
+creator_b = ConcreteCreatorB()
+print(creator_b.some_operation())
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`from abc import ABC, abstractmethod
+
+class Product(ABC):
+    @abstractmethod
+    def operation(self):
+        pass
+
+class ConcreteProductA(Product):
+    def operation(self):
+        return "Produit A"
+
+class ConcreteProductB(Product):
+    def operation(self):
+        return "Produit B"
+
+class Creator(ABC):
+    @abstractmethod
+    def factory_method(self) -> Product:
+        pass
+
+    def some_operation(self):
+        product = self.factory_method()
+        return f"Créateur: Le même code du créateur vient de fonctionner avec {product.operation()}"
+
+class ConcreteCreatorA(Creator):
+    def factory_method(self) -> Product:
+        return ConcreteProductA()
+
+class ConcreteCreatorB(Creator):
+    def factory_method(self) -> Product:
+        return ConcreteProductB()
+
+creator_a = ConcreteCreatorA()
+print(creator_a.some_operation())
+
+creator_b = ConcreteCreatorB()
+print(creator_b.some_operation())
+`}
+/>
+
+## Exercice : Système de Logging
+
+Implémentez un système de logging simple en utilisant le pattern Observateur. Le système doit permettre à différents modules de s'abonner aux messages de log et d'y réagir (affichage dans la console, écriture dans un fichier, etc.).
+
+### Instructions
+
+1. Créez une classe `Logger` qui agit comme le sujet.
+2. Créez une interface `LogObserver` avec une méthode `update(message)`.
+3. Implémentez des observateurs concrets comme `ConsoleLogger` et `FileLogger`.
+4. Permettez aux observateurs de s'abonner et de se désabonner du `Logger`.
+5. Ajoutez une méthode `log(message)` dans `Logger` qui notifie tous les observateurs.
+
+### Exemple de code de départ
+
+```python
+class Logger:
+    def __init__(self):
+        self._observers = []
+
+    def attach(self, observer):
+        self._observers.append(observer)
+
+    def detach(self, observer):
+        self._observers.remove(observer)
+
+    def log(self, message):
+        for observer in self._observers:
+            observer.update(message)
+
+class LogObserver:
+    def update(self, message):
+        pass
+
+class ConsoleLogger(LogObserver):
+    def update(self, message):
+        print(f"[Console] {message}")
+
+class FileLogger(LogObserver):
+    def update(self, message):
+        with open("log.txt", "a") as f:
+            f.write(f"[File] {message}\n")
+
+# Utilisation
+logger = Logger()
+console_logger = ConsoleLogger()
+file_logger = FileLogger()
+
+logger.attach(console_logger)
+logger.attach(file_logger)
+
+logger.log("Ceci est un message de test.")
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`class Logger:
+    def __init__(self):
+        self._observers = []
+
+    def attach(self, observer):
+        self._observers.append(observer)
+
+    def detach(self, observer):
+        self._observers.remove(observer)
+
+    def log(self, message):
+        for observer in self._observers:
+            observer.update(message)
+
+class LogObserver:
+    def update(self, message):
+        pass
+
+class ConsoleLogger(LogObserver):
+    def update(self, message):
+        print(f"[Console] {message}")
+
+class FileLogger(LogObserver):
+    def update(self, message):
+        with open("log.txt", "a") as f:
+            f.write(f"[File] {message}\n")
+
+# Utilisation
+logger = Logger()
+console_logger = ConsoleLogger()
+file_logger = FileLogger()
+
+logger.attach(console_logger)
+logger.attach(file_logger)
+
+logger.log("Ceci est un message de test.")
+`}
+/>
+
+## Bénéfices et limites
+
+### Bénéfices
+- **Réutilisabilité** : Les patterns offrent des solutions éprouvées à des problèmes courants.
+- **Maintenabilité** : Un code structuré selon des patterns est plus facile à comprendre et à modifier.
+- **Communication** : Les développeurs partagent un langage commun pour discuter de la conception.
+
+### Limites
+- **Sur-conception** : Utiliser des patterns partout peut complexifier inutilement le code.
+- **Apprentissage** : Maîtriser les patterns demande du temps et de la pratique.
+- **Adaptation** : Les patterns doivent parfois être adaptés au contexte spécifique d'un projet.
+
+Les patrons de conception sont des outils puissants, mais leur utilisation doit être guidée par le bon sens et les besoins concrets du projet.
+```

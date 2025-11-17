@@ -1,0 +1,220 @@
+import { ConsistentHashRing } from '@/components/ConsistentHashRing'
+import { ShardRebalanceAnimation } from '@/components/ShardRebalanceAnimation'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+
+export const shardSteps = [
+  {
+    title: 'Avant l’ajout de capacité',
+    description: 'Trois nœuds portent chacun quatre shards. Un trafic viral sur les clés “cart:fr” sature le nœud B (> 85 % CPU).',
+    nodes: [
+      {
+        id: 'A',
+        label: 'Nœud A — eu-west-1a',
+        load: 58,
+        shards: ['user:0', 'user:1', 'cart:be', 'order:0'],
+        status: 'normal',
+        note: 'Charge équilibrée, latence stable.',
+      },
+      {
+        id: 'B',
+        label: 'Nœud B — eu-west-1b',
+        load: 88,
+        shards: ['user:2', 'cart:fr', 'order:1', 'promo'],
+        status: 'hot',
+        note: 'Hotspot identifié via métriques de p99 et file d’attente saturée.',
+      },
+      {
+        id: 'C',
+        label: 'Nœud C — eu-west-1c',
+        load: 52,
+        shards: ['user:3', 'cart:es', 'order:2', 'order:3'],
+        status: 'normal',
+        note: 'Peut absorber davantage de clés.',
+      },
+    ],
+  },
+  {
+    title: 'Ajout d’un nœud et rehash partiel',
+    description: 'Un nœud D rejoint l’anneau avec 128 nœuds virtuels. Les clés entre B et D migrent automatiquement, ce qui réduit la charge de B.',
+    nodes: [
+      {
+        id: 'A',
+        label: 'Nœud A — eu-west-1a',
+        load: 55,
+        shards: ['user:0', 'user:1', 'cart:be', 'order:0'],
+        status: 'normal',
+      },
+      {
+        id: 'B',
+        label: 'Nœud B — eu-west-1b',
+        load: 64,
+        shards: ['user:2', 'order:1', 'promo'],
+        status: 'normal',
+        note: 'Le shard cart:fr a migré vers D.',
+      },
+      {
+        id: 'C',
+        label: 'Nœud C — eu-west-1c',
+        load: 50,
+        shards: ['user:3', 'cart:es', 'order:2'],
+        status: 'normal',
+      },
+      {
+        id: 'D',
+        label: 'Nœud D — eu-west-1d',
+        load: 41,
+        shards: ['cart:fr', 'order:3'],
+        status: 'new',
+        note: 'Nouvelle capacité : surveiller la chauffe des caches froids.',
+      },
+    ],
+  },
+  {
+    title: 'Retrait planifié d’un nœud',
+    description: 'Le nœud C est drainé pour maintenance. Ses shards sont déplacés graduellement vers A et D pour éviter les pics de trafic.',
+    nodes: [
+      {
+        id: 'A',
+        label: 'Nœud A — eu-west-1a',
+        load: 63,
+        shards: ['user:0', 'user:1', 'cart:be', 'order:0', 'order:2'],
+        status: 'normal',
+        note: 'Absorbe temporairement un shard supplémentaire.',
+      },
+      {
+        id: 'B',
+        label: 'Nœud B — eu-west-1b',
+        load: 60,
+        shards: ['user:2', 'promo'],
+        status: 'normal',
+      },
+      {
+        id: 'C',
+        label: 'Nœud C — eu-west-1c',
+        load: 20,
+        shards: ['cart:es'],
+        status: 'leaving',
+        note: 'Dernier shard encore actif, prêt pour migration finale.',
+      },
+      {
+        id: 'D',
+        label: 'Nœud D — eu-west-1d',
+        load: 57,
+        shards: ['cart:fr', 'order:3', 'cart:es'],
+        status: 'normal',
+        note: 'Réplique recentre cart:es pour meilleure proximité utilisateur.',
+      },
+    ],
+  },
+]
+
+export const partitionSteps = [
+  'Choisir une clé stable (ex. userId, hash composite).',
+  'Partitionner pour éviter les hotspots natifs (salage, nœuds virtuels).',
+  'Routage direct via anneau, annuaire ou service de métadonnées.',
+  'Rebalancement asynchrone avec contrôle de débit et tests de cohérence.',
+]
+
+# Partitionnement et routage
+
+Distribuer les données sur plusieurs fragments permet de faire évoluer la capacité horizontalement. Le partitionnement garde chaque shard dans sa propre enveloppe de cohérence et évite qu’une requête ne bloque le cluster entier. Reste à choisir un découpage qui respecte le modèle d’accès, limite les jointures inter-shards et simplifie les opérations (ajout/retrait de nœuds, migrations de données, restauration).
+
+## Motiver le partitionnement
+
+- **Scalabilité** : un nœud unique plafonne ; en répartissant les clés on augmente linéairement la capacité CPU/disk/IO.
+- **Isolement des incidents** : un shard en difficulté ne doit pas perturber les autres. On peut le redémarrer, limiter son trafic ou le déplacer sans toucher au reste.
+- **Localité** : placer les données au plus près des utilisateurs (clusters multi-région) ou de la logique métier (équipes autonomes par domaine).
+- **Économie** : dimensionner chaque shard selon son profil (stockage chaud vs froid) et réduire les surprovisions globales.
+
+## Déterminer les clés de partition
+
+<StepByStepAnimation steps={partitionSteps}>
+  <div>
+    Identifier un identifiant naturellement distribué (UUID, hash d’e-mail). Les clés séquentielles provoquent des hotspots : on peut les saler (`userId#suffix`) ou les regrouper par plage.
+  </div>
+  <div>
+    Limiter les clefs « superstars » en ajoutant des nœuds virtuels ou en répartissant les collections secondaires (hash de `(id, bucket)`).
+  </div>
+  <div>
+    Décider comment les clients découvrent la topologie : anneau de hachage cohérent, service de métadonnées (Zookeeper, etcd), ou routeur applicatif.
+  </div>
+  <div>
+    Planifier le rebalancement : streaming progressif, vérifications d’intégrité et bascule contrôlée du trafic (progressive delivery).
+  </div>
+</StepByStepAnimation>
+
+## Hachage cohérent — visualisation
+
+<ConsistentHashRing />
+
+Un anneau de hachage projette les clés sur un cercle logique [0, 2^m), où chaque nœud possède un segment. Ajouter ou retirer un nœud ne déplace qu’une fraction des clés (celles situées entre l’ancien et le nouveau successeur), ce qui limite les migrations massives. Les **nœuds virtuels** (plusieurs positions par serveur) lissent la distribution.
+
+### Animation : rebalancement contrôlé
+
+<ShardRebalanceAnimation steps={shardSteps} />
+
+Cette animation montre comment un cluster applique un rehash partiel lors d’un pic, puis draine un nœud pour maintenance. Clés à retenir : ajouter la capacité avant la saturation, monitorer la chauffe des caches froids et planifier la sortie d’un nœud à faible charge résiduelle.
+
+## Chemins de lecture et d’écriture
+
+<StepRail
+  steps={[
+    { title: 'Client → Routeur', caption: 'La requête contient la clé logique' },
+    { title: 'Résolution', caption: 'Hash ou lookup métadonnées → shard' },
+    { title: 'Opération', caption: 'Le shard traite lecture/écriture' },
+    { title: 'Observabilité', caption: 'Logs + métriques par shard' },
+  ]}
+  active={1}
+/>
+
+<SequenceDiagram
+  lanes={["Client", "Routeur", "Nœud A", "Nœud B"]}
+  messages={[
+    { from: 'Client', to: 'Routeur', label: 'GET cart:fr', color: 'blue' },
+    { from: 'Routeur', to: 'Routeur', label: 'h = Hash(cart:fr)' },
+    { from: 'Routeur', to: 'Nœud D', label: 'Forward GET cart:fr' },
+    { from: 'Nœud D', to: 'Routeur', label: '200, panier' },
+    { from: 'Routeur', to: 'Client', label: 'Réponse' },
+  ]}
+/>
+
+### Patterns de routage
+
+- **Client-side** : le client calcule la destination (ex. Cassandra) — éviter les clients obsolètes via discovery dynamique.
+- **Smart proxy** : un routeur proche des clients tient la table des shards (ex. Vitess). On centralise la logique mais on ajoute un saut réseau.
+- **Service directory** : un service (etcd/Zookeeper/Consul) publie la topologie et les routeurs la mettent en cache.
+
+<Callout type="warning" title="Skew et hotspots">
+  Surveiller la distribution `requests/sec` par shard. Un déséquilibre récurrent justifie soit des nœuds virtuels supplémentaires, soit un découpage biaisé par la clé (salage, hash secondaire). Anticiper les “superkeys” (comptes VIP) avec des partitions dédiées.
+</Callout>
+
+## Multi-région et acheminement des requêtes
+
+- **Écriture locale + réplication asynchrone** : idéal pour lecture rapide, mais attention à la cohérence éventuelle (utiliser vecteurs, versionnage).
+- **Élection régionale** : chaque région possède un leader local ; un méta-consensus arbitre les conflits entre régions (Spanner, Yugabyte).
+- **Anycast / GeoDNS** : router le trafic vers la région la plus proche ; prévoir un fallback en cas d’indisponibilité (failover piloté par la santé des shards).
+- **Partitionnement fonctionnel** : découper par domaines métier (billing, analytics) plutôt que par zone géographique quand la cohérence locale prime.
+
+## Opérations et observabilité
+
+- Automatiser les migrations (jobs idempotents, throttling, pré-vérifications d’intégrité).
+- Mesurer le temps de réchauffement des caches après déplacement de shards.
+- Tracer les `split/merge` pour auditer qui a initié un changement de topologie.
+- Tester les scénarios de « double écriture » pendant les migrations (write mirror + compare).
+
+## Quiz
+
+<Quiz
+  question="Avec un anneau de hachage cohérent, que se passe‑t‑il lorsqu’on ajoute un nœud avec de nombreux nœuds virtuels ?"
+  choices={[
+    'Seule une fraction des clés migre vers le nouveau nœud',
+    'Toutes les clés sont re‑hachées et déplacées',
+    'Aucune clé ne migre car les positions sont fixes',
+  ]}
+  answerIndex={0}
+  explanation="Le hachage cohérent déplace uniquement les clés dans les arcs que le nouveau nœud récupère ; les nœuds virtuels lissent la fraction transférée."
+/>

@@ -1,0 +1,66 @@
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# CORS (approfondi)
+
+Le navigateur impose la politique de même origine par défaut. CORS (Cross‑Origin Resource Sharing) définit comment un serveur peut autoriser des requêtes depuis une autre origine de manière fine.
+
+## Prévol (preflight) et simples requêtes
+
+Les simples requêtes (GET/HEAD/POST) sans en‑têtes personnalisés et avec des types sûrs n’envoient pas de prévol. Dès que vous utilisez des en‑têtes non simples ou des méthodes différentes, le navigateur émet un `OPTIONS` de prévol pour vérifier les autorisations.
+
+En‑têtes clés côté serveur:
+
+- `Access-Control-Allow-Origin`: origine autorisée ou `*` (attention aux credentials).
+- `Access-Control-Allow-Methods`: méthodes permises.
+- `Access-Control-Allow-Headers`: en‑têtes personnalisés permises.
+- `Access-Control-Allow-Credentials: true`: autorise cookies/Authorization; interdit `*` pour l’origine.
+- `Access-Control-Max-Age`: mise en cache du prévol.
+
+## Bonnes pratiques
+
+Une politique CORS précise réduit la surface: répondez avec l’origine exacte attendue et limitez méthodes et en‑têtes autorisés; variez la réponse sur `Origin` (`Vary: Origin`). Évitez les credentials pour des API publiques; si vous les utilisez, n’employez jamais `*` pour `Allow-Origin`. Pour des échanges inter‑origines embarqués (iframes), préférez un protocole `postMessage` bien borné plutôt qu’une politique CORS large.
+
+## Explorateur CORS interactif
+
+<CORSExplorer />
+
+### Aides visuelles
+
+<PulseGlow color="rose">
+  <ul>
+    <li>Jamais <code>*</code> avec credentials; écho précis de <code>Origin</code> et <code>Vary: Origin</code>.</li>
+    <li>Réduire <code>Allow-Methods</code>/<code>Allow-Headers</code> au minimum utile.</li>
+    <li>Configurer <code>Access-Control-Max-Age</code> pour amortir les prévols.</li>
+    <li>Exposer uniquement ce qui est nécessaire (<code>Access-Control-Expose-Headers</code>).</li>
+  </ul>
+</PulseGlow>
+
+### Flow: décision CORS
+
+<CompactFlow
+  steps={[
+    { title: 'Simple ?', caption: 'GET/HEAD/POST, headers simples → pas de prévol' },
+    { title: 'Prévol', caption: 'OPTIONS avec Origin + méthode + headers' },
+    { title: 'Autorisation', caption: 'ACAO/ACAM/ACAH (+Credentials/Max-Age)' },
+    { title: 'Requête réelle', caption: 'Exécutée si prévol OK' },
+  ]}
+  color="violet"
+/>
+
+## Atelier
+
+Écrivez deux réponses: (1) API publique sans credentials avec `Allow-Origin: https://app.exemple`, (2) API privée avec cookies (`Allow-Origin: https://admin.exemple`, `Allow-Credentials: true`, `Vary: Origin`). Comparez le comportement du navigateur avec et sans `Max-Age` sur le prévol pour observer l’impact sur la latence perçue.
+
+## Diagramme: prévol puis requête
+
+<SequenceDiagram
+  lanes={["Navigateur", "API"]}
+  messages={[
+    { from: 'Navigateur', to: 'API', label: 'OPTIONS /resource (preflight)', color: 'blue' },
+    { from: 'API', to: 'Navigateur', label: '204 + ACAO/ACAM/ACAH + Max-Age', color: 'emerald' },
+    { from: 'Navigateur', to: 'API', label: 'POST /resource (avec headers)' },
+    { from: 'API', to: 'Navigateur', label: '200 + Access-Control-Allow-Origin' },
+  ]}
+/>
+
+Mini‑exercice: listez les en‑têtes de votre requête front (méthode, headers). Déterminez si elle est « simple ». Si non, proposez une politique CORS minimale côté serveur (origines, méthodes, en‑têtes, Max‑Age) et justifiez.

@@ -1,0 +1,225 @@
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Persistance des données
+
+Choisissez un SGBD adapté. Un SQL relationnel convient aux invariants forts et aux requêtes expressives; des bases clé‑valeur ou documents simplifient certains accès à grande échelle mais déplacent des contraintes vers l’application. Écrivez des requêtes lisibles, indexez avec mesure et entourez vos écritures de transactions.
+
+Les index accélèrent les lectures au prix d’écritures plus coûteuses. Un index utile correspond à un prédicat fréquent et sélectif; un index redondant alourdit sans bénéfice. Sur plusieurs colonnes, l’ordre compte. Mesurez avec des plans d’exécution et supprimez les index inactifs.
+
+Les transactions protègent les invariants. Les niveaux d’isolation influencent les anomalies visibles: lecture sale, lecture non répétable, phantom reads. Par défaut, `READ COMMITTED` suffit souvent; `REPEATABLE READ` ou `SERIALIZABLE` se réservent aux zones critiques avec parcimonie et des patterns compatibles.
+
+Mini‑exercice: modélisez `users`, `sessions`, `posts` (SQL) et écrivez les requêtes de base (création, lookup, invalidation de session). Ajoutez un index composite pour accélérer `SELECT * FROM posts WHERE author_id=? ORDER BY created_at DESC LIMIT ?` et expliquez le choix.
+
+## Animation: de la modélisation au backup
+
+<StepRail
+  steps={[
+    { title: 'Modéliser', caption: 'Schéma clair, clés/contrainte' },
+    { title: 'Migrer', caption: 'Versions atomiques, rollback' },
+    { title: 'Indexer', caption: 'Égalité → plage → tri' },
+    { title: 'Transactions', caption: 'ACID, isolation adaptée' },
+    { title: 'Sauvegarder', caption: 'Backups + restauration testée' },
+  ]}
+  active={0}
+/>
+
+## Diagramme: requête dans une transaction
+
+<SequenceDiagram
+  lanes={["App", "DB"]}
+  messages={[
+    { from: 'App', to: 'DB', label: 'BEGIN', color: 'blue' },
+    { from: 'App', to: 'DB', label: 'UPDATE/INSERT' },
+    { from: 'App', to: 'DB', label: 'COMMIT (ou ROLLBACK)', color: 'emerald' },
+  ]}
+/>
+
+## Diagramme: écriture idempotente (Idempotency-Key)
+
+<SequenceDiagram
+  lanes={["Client", "API", "DB"]}
+  messages={[
+    { from: "Client", to: "API", label: "POST /payments (Idempotency-Key: k1)", color: "blue" },
+    { from: "API", to: "DB", label: "SELECT * FROM idem_keys WHERE key=k1" },
+    { from: "DB", to: "API", label: "MISS → continuer" },
+    { from: "API", to: "DB", label: "BEGIN + INSERT payment", color: "emerald" },
+    { from: "API", to: "DB", label: "INSERT idem_keys(key, result_hash)" },
+    { from: "DB", to: "API", label: "COMMIT" },
+    { from: "API", to: "Client", label: "201 Created (résultat conservé)" },
+    { from: "Client", to: "API", label: "RETRY (k1)", color: "violet" },
+    { from: "API", to: "DB", label: "HIT idem_keys → renvoyer même résultat" },
+    { from: "API", to: "Client", label: "201 (réponse répliquée)", style: "dashed" },
+  ]}
+/>
+
+### Conseils de persistance
+
+<MotionFadeIn>
+  <ul>
+    <li>Entourez les écritures d’une transaction; choisissez l’isolation la plus faible acceptable.</li>
+    <li>Rendez les handlers idempotents (uniques, upsert, Idempotency-Key) pour supporter les retries.</li>
+    <li>Détectez les deadlocks et rejouez la transaction avec backoff borné.</li>
+    <li>Mesurez avec EXPLAIN et supprimez les index peu utilisés.</li>
+    <li>Automatisez les backups et testez la restauration régulièrement.</li>
+  </ul>
+</MotionFadeIn>
+
+## Modélisation SQL: users, sessions, posts
+
+```sql
+-- Utilisateurs
+CREATE TABLE users (
+  id           BIGSERIAL PRIMARY KEY,
+  email        TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Sessions côté serveur
+CREATE TABLE sessions (
+  id           UUID PRIMARY KEY,                  -- identifiant de session
+  user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ,
+  expires_at   TIMESTAMPTZ NOT NULL
+);
+-- Accélère invalidation/lookup par utilisateur et purge par expiration
+CREATE INDEX idx_sessions_user_expires ON sessions (user_id, expires_at);
+CREATE INDEX idx_sessions_expiration   ON sessions (expires_at);
+
+-- Posts (flux récents par auteur)
+CREATE TABLE posts (
+  id         BIGSERIAL PRIMARY KEY,
+  author_id  BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  title      TEXT NOT NULL,
+  body       TEXT,
+  status     TEXT NOT NULL DEFAULT 'published'
+);
+-- Pour: SELECT * FROM posts WHERE author_id=? ORDER BY created_at DESC LIMIT ?
+CREATE INDEX idx_posts_author_created_desc ON posts (author_id, created_at DESC);
+
+-- Variante couvrante (PostgreSQL) pour éviter le retour à la table
+-- (utile si seule une sous-partie des colonnes est lue)
+-- CREATE INDEX idx_posts_author_created_desc_inc ON posts (author_id, created_at DESC) INCLUDE (title, status);
+```
+
+<Callout type="info" title="Ordre des colonnes d’un index">
+  Règle pratique: <strong>égalité → plage → tri</strong>. Placez d’abord les colonnes filtrées par égalité, puis celles filtrées par plage, puis l’ordre de tri. Les B‑trees supportent le tri <code>ASC/DESC</code> si spécifié dans l’index.
+</Callout>
+
+<Details>
+  <summary>Index partiels et filtrés</summary>
+  Les index partiels (<code>CREATE INDEX ... WHERE status='published'</code>) réduisent la taille et accélèrent les requêtes ciblées. Idéal si une forte proportion des lignes est dans un état particulier.
+</Details>
+
+## Transactions et anomalies d’isolation
+
+```sql
+-- Niveau par défaut souvent suffisant
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+
+-- Zone critique : passer temporairement en REPEATABLE READ/SERIALIZABLE
+BEGIN;
+SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+-- ... opérations critiques ...
+COMMIT;
+```
+
+- Lecture non répétable: T1 lit A; T2 modifie A et commit; T1 relit A et observe une valeur différente (READ COMMITTED).
+- Phantom read: T1 lit COUNT(*) avec un prédicat; T2 insère une ligne correspondant au prédicat; T1 relit et observe un nouvel élément (REPEATABLE READ évite non‑répétable mais pas toujours les phantoms selon SGBD).
+
+## Concurrence: éviter la perte de mise à jour
+
+```sql
+-- Contrôle d’accès optimiste (OCC) par version
+ALTER TABLE posts ADD COLUMN version INT NOT NULL DEFAULT 0;
+
+-- Mise à jour sûre
+-- application: passe la version lue; si 0 ligne affectée → recharger/relire
+UPDATE posts
+SET title = $1, body = $2, version = version + 1
+WHERE id = $id AND version = $current_version;
+```
+
+<Callout type="success" title="Idempotence côté API">
+  Combinez <code>UNIQUE</code>/<code>ON CONFLICT DO NOTHING/UPDATE</code> et des <em>Idempotency‑Keys</em> pour rendre vos handlers rejouables sans effets secondaires.
+</Callout>
+
+## Idempotency‑Key: schéma minimal
+
+```sql
+CREATE TABLE idem_keys (
+  key         TEXT PRIMARY KEY,
+  result_hash TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Garde-fou: purge accélérée par âge
+CREATE INDEX idx_idem_gc ON idem_keys (created_at);
+```
+
+## Gestion des deadlocks (retry borné)
+
+```ts
+// Pseudo‑code Node + pg
+async function withTxRetry(client, fn, { maxRetries = 3, baseMs = 50 } = {}) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      await client.query('BEGIN');
+      const out = await fn(client);
+      await client.query('COMMIT');
+      return out;
+    } catch (err:any) {
+      await client.query('ROLLBACK');
+      // Postgres: 40P01 = deadlock detected, 40001 = serialization_failure
+      if (['40P01', '40001'].includes(err.code) && attempt < maxRetries) {
+        const backoff = baseMs * 2 ** attempt + Math.floor(Math.random() * baseMs);
+        await new Promise(r => setTimeout(r, backoff));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+```
+
+## Mesure: lire un plan d’exécution
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, title
+FROM posts
+WHERE author_id = $1
+ORDER BY created_at DESC
+LIMIT 20;
+/*
+  Index Scan using idx_posts_author_created_desc on posts ...
+  Filter: (author_id = $1)
+  Rows Removed by Filter: 0
+*/
+```
+
+## Sauvegarde et restauration (PostgreSQL)
+
+```bash
+# Sauvegarde
+pg_dump --format=custom --file=backup.dump "$DATABASE_URL"
+# Restauration
+pg_restore --clean --if-exists --dbname="$DATABASE_URL" backup.dump
+```
+
+## Quiz rapide
+
+<Quiz
+  question="Quel index est le plus adapté à: SELECT * FROM posts WHERE author_id=? ORDER BY created_at DESC LIMIT 20 ?"
+  choices={[
+    "CREATE INDEX ON posts (created_at)",
+    "CREATE INDEX ON posts (author_id)",
+    "CREATE INDEX ON posts (author_id, created_at DESC)",
+    "CREATE INDEX ON posts (created_at DESC, author_id)"
+  ]}
+  answerIndex={2}
+  explanation="On filtre d’abord par author_id (égalité), puis on trie par created_at DESC. L’index composite (author_id, created_at DESC) permet un parcours ordonné sans tri."
+/>

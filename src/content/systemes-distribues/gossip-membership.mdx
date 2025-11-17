@@ -1,0 +1,168 @@
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+import { StepRail } from '@/components/StepRail'
+import { GossipVisualizer } from '@/components/GossipVisualizer'
+import { MembershipTimelineAnimation } from '@/components/MembershipTimelineAnimation'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+
+export const phiSteps = [
+  'Collecter les intervalles entre deux heartbeats reçus (historique glissant).',
+  'Estimer la distribution cumulative F(Δt) des retards observés.',
+  'Calculer φ = –log10(1 – F(Δt_observé)) pour convertir le retard en score.',
+  'Comparer φ à des seuils : suspect, confirm, puis broadcast/clear.',
+]
+
+export const membershipSteps = [
+  {
+    title: 'État nominal',
+    description: 'Tous les nœuds publient régulièrement leur version de heartbeat. Les deltas circulent par gossip et confirment la vivacité.',
+    nodes: [
+      { id: 'A', label: 'Nœud A', status: 'alive', heartbeatSeq: 1432, lastSeenMs: 120, note: 'Diffuse sa table toutes les 200 ms.' },
+      { id: 'B', label: 'Nœud B', status: 'alive', heartbeatSeq: 1429, lastSeenMs: 180, note: 'Lag stable, toléré par le seuil φ < 1.' },
+      { id: 'C', label: 'Nœud C', status: 'alive', heartbeatSeq: 1431, lastSeenMs: 90 },
+      { id: 'D', label: 'Nœud D', status: 'alive', heartbeatSeq: 1430, lastSeenMs: 140 },
+    ],
+  },
+  {
+    title: 'Suspicion locale',
+    description: 'A n’a pas reçu C depuis 700 ms. φ dépasse 2 → A marque C comme suspect et propage un message de suspicion.',
+    nodes: [
+      { id: 'A', label: 'Nœud A', status: 'alive', heartbeatSeq: 1435, lastSeenMs: 80, note: 'Émet « suspect C @ term 1440 ».' },
+      { id: 'B', label: 'Nœud B', status: 'alive', heartbeatSeq: 1433, lastSeenMs: 160, note: 'Reçoit la suspicion mais attend confirmation.' },
+      { id: 'C', label: 'Nœud C', status: 'suspect', heartbeatSeq: 1431, lastSeenMs: 720, note: 'Timeout réseau ou GC stop-the-world ?' },
+      { id: 'D', label: 'Nœud D', status: 'alive', heartbeatSeq: 1432, lastSeenMs: 150 },
+    ],
+  },
+  {
+    title: 'Confirmation distribuée',
+    description: 'B et D interrogent C. Aucun ne reçoit de réponse avant le seuil φ>5. Ils diffusent « confirm down » pour converger.',
+    nodes: [
+      { id: 'A', label: 'Nœud A', status: 'alive', heartbeatSeq: 1438, lastSeenMs: 100 },
+      { id: 'B', label: 'Nœud B', status: 'confirmed', heartbeatSeq: 1433, lastSeenMs: 1280, note: 'Publie confirm(C, incarnation 1440).' },
+      { id: 'C', label: 'Nœud C', status: 'confirmed', heartbeatSeq: 1431, lastSeenMs: 1500, note: 'Marqué down → retiré du load balancing.' },
+      { id: 'D', label: 'Nœud D', status: 'confirmed', heartbeatSeq: 1434, lastSeenMs: 1320, note: 'Relaye la confirmation pour un quorum logique.' },
+    ],
+  },
+  {
+    title: 'Guérison et reincarnation',
+    description: 'C revient après un redémarrage. Il incrémente son incarnation et émet un heartbeat à séquence élevée pour invalider l’ancienne suspicion.',
+    nodes: [
+      { id: 'A', label: 'Nœud A', status: 'alive', heartbeatSeq: 1450, lastSeenMs: 110 },
+      { id: 'B', label: 'Nœud B', status: 'alive', heartbeatSeq: 1448, lastSeenMs: 160 },
+      { id: 'C', label: 'Nœud C', status: 'alive', heartbeatSeq: 10, lastSeenMs: 40, note: 'Incarnation 1441 → état réinitialisé.' },
+      { id: 'D', label: 'Nœud D', status: 'alive', heartbeatSeq: 1449, lastSeenMs: 130 },
+    ],
+  },
+]
+
+# Gossip et appartenance au cluster
+
+Découvrir qui est « vivant » dans un cluster n’est pas trivial quand la latence fluctue et que les pannes partielles sont courantes. Les protocoles de type gossip propagent périodiquement les informations d’état (heartbeats, versions, suspicions) par échantillonnage aléatoire. Ils garantissent une diffusion logarithmique, consomment peu de bande passante et restent robustes face aux pertes de messages. Les détecteurs de panne **phi accrual** convertissent les retards d’arrivée en un score probabiliste plutôt qu’en un simple booléen, ce qui réduit les faux positifs.
+
+Un bon protocole d’appartenance combine diffusion rapide, contrôle des faux positifs et chemins de réparation explicites. Il doit aussi tolérer l’erreur temporaire : on préfère des actions réversibles et un découplage entre la détection et les décisions (par exemple, le load balancer peut attendre plusieurs confirmations avant de retirer un nœud).
+
+## Démonstration : propagation par gossip
+
+<GossipVisualizer />
+
+La démonstration illustre un anti-entropy cyclique : chaque nœud choisit un pair aléatoire, envoie sa vue locale et fusionne celle reçue. After quelques rounds, tout le monde converge vers le même vecteur de versions, même si certains messages sont perdus.
+
+## Timeline : états de membership
+
+<MembershipTimelineAnimation steps={membershipSteps} />
+
+Cette animation montre la vie d’un nœud dans un cluster SWIM-like : état nominal, suspicion locale, confirmation distribuée puis guérison via une incarnation plus récente. Les badges colorés permettent de distinguer les statuts **Alive**, **Suspect**, **Down** (confirmé) et **Unreachable**. On insiste sur deux points :
+
+1. **Propagation rapide de la suspicion** pour que les consommateurs réduisent la charge sur un nœud potentiellement défaillant.
+2. **Révocation explicite** grâce à un numéro d’incarnation supérieur qui invalide immédiatement les soupçons obsolètes.
+
+## Rounds de gossip
+
+<SequenceDiagram
+  lanes={["Nœud A", "Nœud B", "Nœud C"]}
+  messages={[
+    { from: 'Nœud A', to: 'Nœud B', label: 'Ping + états inc (version)', color: 'blue' },
+    { from: 'Nœud B', to: 'Nœud C', label: 'Forward delta (anti-entropy)' },
+    { from: 'Nœud C', to: 'Nœud A', label: 'Ack + merge' },
+    { from: 'Nœud B', to: 'Nœud A', label: 'Suspect C (φ>2)', color: 'emerald' },
+    { from: 'Nœud A', to: 'Nœud C', label: 'Confirm/Refute (ping indirect)' },
+  ]}
+/>
+
+Le protocole SWIM ajoute des « indirect pings » : lorsqu’un nœud ne répond pas, on demande à d’autres de tenter la connexion pour réduire les faux positifs dus à des partitions asymétriques.
+
+## Calculer un détecteur φ accrual
+
+<StepByStepAnimation steps={phiSteps}>
+  <div>
+    On conserve un buffer circulaire des derniers intervalles observés (ex. 500 échantillons). Chaque heartbeat reçu met à jour l’historique du nœud surveillé.
+  </div>
+  <div>
+    À partir de l’historique, on estime F(Δt), la probabilité qu’un délai soit inférieur à la valeur observée. On utilise souvent une distribution empirique ou un modèle exponentiel.
+  </div>
+  <div>
+    Lorsque le prochain heartbeat tarde, on calcule φ = –log10(1 – F(Δt_observé)). φ augmente continuellement avec le retard, ce qui fournit une mesure lisse de suspicion.
+  </div>
+  <div>
+    Des seuils typiques : φ>2 → suspect (broadcast), φ>5 → down (confirmation). L’application choisit d’attendre un quorum ou des confirmations croisées avant d’agir.
+  </div>
+</StepByStepAnimation>
+
+```python
+# Exemple de calcul simplifié de phi accrual
+import math
+from collections import deque
+
+class PhiDetector:
+    def __init__(self, window=500):
+        self.intervals = deque(maxlen=window)
+        self.last_ts = None
+
+    def heartbeat(self, ts_ms: int):
+        if self.last_ts is not None:
+            self.intervals.append(ts_ms - self.last_ts)
+        self.last_ts = ts_ms
+
+    def phi(self, now_ms: int) -> float:
+        if not self.intervals:
+            return 0.0
+        delta = now_ms - self.last_ts
+        mean = sum(self.intervals) / len(self.intervals)
+        # Hypothèse exponentielle
+        prob = 1 - math.exp(-delta / mean)
+        prob = min(max(prob, 1e-6), 1 - 1e-6)
+        return -math.log10(1 - prob)
+```
+
+<Callout type="info" title="Seuils dynamiques">
+  Le seuil φ à appliquer dépend du SLA : services temps réel choisissent φ≈2.0 pour réagir vite, tandis qu’un cluster analytique tolère φ≈5.0 pour éviter les oscillations. Documenter les choix dans runbooks facilite le diagnostic en production.
+</Callout>
+
+## Stratégies pour limiter les faux positifs
+
+- **Pings indirects et multi-canaux** : si un nœud est suspect, faire ping via plusieurs pairs ou via une interface réseau alternative.
+- **Incarnations monotones** : chaque redémarrage augmente un compteur ; les messages d’incarnation plus ancienne sont ignorés.
+- **Backoff adaptatif** : ajuster la fréquence des pings en fonction de la taille du cluster pour maîtriser la bande passante (SWIM : O(n)).
+- **Compression des états** : échanger des résumés (version + checksum) avant d’envoyer la table complète afin de réduire la charge.
+- **Tests chaos** : injecter des pauses GC ou de la latence pour vérifier que les seuils choisis ne marquent pas trop vite des nœuds sains.
+
+## Bonnes pratiques opérationnelles
+
+- Propager les événements d’appartenance vers les systèmes de load balancing et de service discovery (Consul, Envoy) via des webhooks ou des topics.
+- Exposer les métriques `phi`, `suspect_count`, `confirm_count`, `membership_version` pour tracer les oscillations.
+- Garder une période de grâce avant de recycler un nœud marqué down (drain puis health-check complet).
+- Documenter les procédures de « gossip seed » : comment un nœud tout neuf rejoint-il l’anneau et récupère-t-il la table actuelle ?
+
+## Quiz
+
+<Quiz
+  question="Pourquoi un protocole SWIM exige-t-il d’augmenter l’incarnation d’un nœud lors d’un redémarrage ?"
+  choices={[
+    'Pour réinitialiser le port TCP',
+    'Pour invalider les anciennes suspicions et garantir l’ordre causal des événements',
+    'Pour augmenter la fréquence des pings'
+  ]}
+  answerIndex={1}
+  explanation="Une incarnation plus élevée prouve que le nœud est revenu après la suspicion précédente et évite qu’un message retardé ne le marque à nouveau comme down."
+/>

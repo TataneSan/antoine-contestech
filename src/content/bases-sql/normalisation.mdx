@@ -1,0 +1,82 @@
+import { StepRail } from '@/components/StepRail'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+
+# Normalisation
+
+Objectif: réduire les redondances et anomalies (insertion, mise à jour, suppression) via les formes normales (1NF, 2NF, 3NF, BCNF) et la décomposition sans perte. La normalisation rend les données cohérentes et plus faciles à maintenir; on dénormalise ensuite si nécessaire pour des lectures plus rapides.
+
+## Rappels
+
+- Dépendance fonctionnelle (DF): X → Y signifie que X détermine Y.
+- Clé candidate: ensemble minimal d’attributs déterminant tous les autres.
+
+## Formes normales
+
+- 1NF: valeurs atomiques, pas de listes imbriquées.
+- 2NF: 1NF + aucun attribut non‑clé ne dépend d’une partie de clé composite.
+- 3NF: 2NF + pas de dépendance transitive vers un attribut non‑clé.
+- BCNF: pour toute DF X→Y, X est une super‑clé.
+
+## Animation: décomposition sans perte
+
+<StepRail
+  steps={[
+    { title: 'Détecter DF', caption: 'Repérer X→Y qui violent 3NF/BCNF' },
+    { title: 'Scinder R', caption: 'R(XYZ) → R1(XY) + R2(XZ)' },
+    { title: 'Clés & DF', caption: 'Vérifier clés et dépendances dans chaque relation' },
+    { title: 'Sans perte', caption: 'R1 ⋈ R2 = R via clé commune ; préserver DF' },
+  ]}
+  active={1}
+/>
+
+### Étude de cas courte
+
+Table `factures(num, client, ville, ville_cp, total)`. DF implicite: `ville → ville_cp`.
+- Problème: mise à jour d’un code postal à plusieurs endroits (anomalie).
+- Décomp.: `villes(ville, ville_cp)` et `factures(num, client, ville, total)`; jointure sur `ville`.
+- Bénéfice: cohérence, moins de redondance; on pourra dénormaliser au besoin pour un rapport.
+
+## Pas‑à‑pas: vérifier la décomposition
+
+<StepByStepAnimation steps={["Détecter DF", "Scinder", "Sans perte", "Préserver DF"]}>
+  <div data-title="Détecter DF">
+    La DF <code>ville → ville_cp</code> indique une connaissance indépendante du client et du numéro de facture.
+  </div>
+  <div data-title="Scinder">
+    Créer <code>villes(ville, ville_cp)</code> et <code>factures(num, client, ville, total)</code>.
+  </div>
+  <div data-title="Sans perte">
+    La jointure naturelle sur <code>ville</code> reconstitue exactement <code>factures</code>, car <code>ville</code> est clé de <code>villes</code>.
+  </div>
+  <div data-title="Préserver DF">
+    La DF <code>ville→ville_cp</code> est préservée dans <code>villes</code>; les autres contraintes (unicité <code>num</code>) restent dans <code>factures</code>.
+  </div>
+</StepByStepAnimation>
+
+<Callout type="warning" title="Pitfall">
+  La normalisation excessive peut nuire aux performances en multipliant les jointures; doser selon les besoins de lecture/écriture.
+</Callout>
+
+## Anomalies illustrées
+
+- Insertion: impossible d’insérer une nouvelle ville sans habitant si ville et habitant partagent la même table.
+- Mise à jour: changer un nom de ville dans une ligne mais pas dans d’autres → incohérence; les DF mal respectées favorisent ces divergences.
+- Suppression: supprimer le dernier habitant d’une ville supprime aussi l’information de la ville.
+
+Solution: séparer les entités (ex.: `ville(id, nom)` et `personne(id, ville_id, ...)`) et relier via clés étrangères.
+
+## Propriétés souhaitables
+
+- Décomposition sans perte: la jointure naturelle des nouvelles tables doit reconstituer la table d’origine (sur les clés communes).
+- Préservation des DF: idéalement, les dépendances importantes se vérifient encore dans les tables résultantes (ou via contraintes).
+
+## Quiz
+
+<Quiz
+  question="Laquelle viole 3NF ?"
+  choices={["clé → autres attributs", "non‑clé → non‑clé (transitive)", "clé partielle → non‑clé (clé simple)"]}
+  answerIndex={1}
+  explanation="3NF interdit les dépendances transitives d’attributs non‑clé vers non‑clé."
+/>

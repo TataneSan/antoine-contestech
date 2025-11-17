@@ -1,0 +1,346 @@
+import { AESVisualizer } from '@/components/AESVisualizer'
+
+# Chiffrement AES (Advanced Encryption Standard)
+
+À quoi ça sert: chiffrer efficacement des données avec un secret partagé. Comment: AES chiffre des blocs de 128 bits en 10/12/14 tours (AES‑128/192/256); on l’emploie via des modes d’opération sûrs (CTR/GCM), avec IV/nonce unique et, idéalement, une authenticité intégrée (AEAD).
+
+## Principe
+
+L'AES est un chiffrement par blocs qui traite les données par blocs de 128 bits. Il supporte des clés de 128, 192 ou 256 bits, correspondant respectivement à AES-128, AES-192 et AES-256.
+
+## Animation interactive
+
+Voici une animation qui illustre le fonctionnement de l'algorithme AES :
+
+<AESVisualizer />
+
+## Structure de l'AES
+
+### Organisation des données
+
+- **Taille de bloc** : 128 bits (16 octets)
+- **État** : Organisé en matrice 4×4 d'octets
+- **Clé** : 128, 192 ou 256 bits
+
+### Rounds
+
+L'AES effectue plusieurs rounds de transformation :
+- **AES-128** : 10 rounds
+- **AES-192** : 12 rounds
+- **AES-256** : 14 rounds
+
+Chaque round applique 4 transformations :
+1. **SubBytes** : Substitution non linéaire
+2. **ShiftRows** : Permutation des lignes
+3. **MixColumns** : Mélange des colonnes (sauf dernier round)
+4. **AddRoundKey** : XOR avec la clé de round
+
+## Implémentation en Python
+
+```python
+import numpy as np
+
+# Fonction pour créer la matrice S-box (simplifiée)
+def create_sbox():
+    \"\"\"Créer une S-box simplifiée pour l'exemple\"\"\"
+    # Dans une implémentation réelle, ceci serait une table prédéfinie
+    sbox = {}
+    for i in range(256):
+        # Simplification : inversion dans GF(2^8) + transformation affine
+        sbox[i] = i ^ 0x63  # Transformation affine simplifiée
+    return sbox
+
+# Fonction pour SubBytes
+def sub_bytes(state, sbox):
+    \"\"\"Appliquer SubBytes à l'état\"\"\"
+    for i in range(4):
+        for j in range(4):
+            state[i][j] = sbox[state[i][j]]
+    return state
+
+# Fonction pour ShiftRows
+def shift_rows(state):
+    \"\"\"Appliquer ShiftRows à l'état\"\"\"
+    # Décaler la ligne 1 d'un cran vers la gauche
+    state[1] = state[1][1:] + state[1][:1]
+    
+    # Décaler la ligne 2 de deux crans
+    state[2] = state[2][2:] + state[2][:2]
+    
+    # Décaler la ligne 3 de trois crans
+    state[3] = state[3][3:] + state[3][:3]
+    
+    return state
+
+# Fonction pour MixColumns
+def mix_columns(state):
+    \"\"\"Appliquer MixColumns à l'état\"\"\"
+    # Matrice de multiplication dans GF(2^8)
+    # Simplifiée pour l'exemple
+    for i in range(4):
+        a = state[0][i]
+        b = state[1][i]
+        c = state[2][i]
+        d = state[3][i]
+        
+        state[0][i] = a ^ b ^ c ^ (b ^ c)  # Simplification
+        state[1][i] = b ^ c ^ d ^ (c ^ d)  # Simplification
+        state[2][i] = c ^ d ^ a ^ (d ^ a)  # Simplification
+        state[3][i] = d ^ a ^ b ^ (a ^ b)  # Simplification
+    
+    return state
+
+# Fonction pour AddRoundKey
+def add_round_key(state, key):
+    \"\"\"Appliquer AddRoundKey à l'état\"\"\"
+    for i in range(4):
+        for j in range(4):
+            state[i][j] ^= key[i][j]
+    return state
+
+# Fonction pour convertir du texte en matrice 4x4
+def text_to_matrix(text):
+    \"\"\"Convertir du texte en matrice 4x4\"\"\"
+    # Remplir avec des zéros si nécessaire
+    padded = text.ljust(16, '\0')[:16]
+    
+    # Créer la matrice
+    matrix = [[0 for _ in range(4)] for _ in range(4)]
+    for i, char in enumerate(padded):
+        matrix[i % 4][i // 4] = ord(char)
+    
+    return matrix
+
+# Fonction pour convertir une matrice en texte
+def matrix_to_text(matrix):
+    \"\"\"Convertir une matrice en texte\"\"\"
+    text = \"\"
+    for i in range(4):
+        for j in range(4):
+            text += chr(matrix[j][i])
+    return text.rstrip('\0')  # Supprimer les caractères nuls de remplissage
+
+# Fonction AES simplifiée
+def aes_encrypt(plaintext, key_text):
+    \"\"\"Chiffrement AES simplifié\"\"\"
+    # Créer la S-box
+    sbox = create_sbox()
+    
+    # Convertir le texte et la clé en matrices
+    state = text_to_matrix(plaintext)
+    key = text_to_matrix(key_text)
+    
+    print(\"État initial :\")
+    print(np.array(state))
+    
+    # Round initial : AddRoundKey
+    state = add_round_key(state, key)
+    print(\"\nAprès AddRoundKey initial :\")
+    print(np.array(state))
+    
+    # Rounds principaux
+    rounds = 10  # Pour AES-128
+    for round_num in range(1, rounds + 1):
+        print(f\"\n--- Round {round_num} ---\")
+        
+        # SubBytes
+        state = sub_bytes(state, sbox)
+        print(\"Après SubBytes :\")
+        print(np.array(state))
+        
+        # ShiftRows
+        state = shift_rows(state)
+        print(\"Après ShiftRows :\")
+        print(np.array(state))
+        
+        # MixColumns (sauf pour le dernier round)
+        if round_num < rounds:
+            state = mix_columns(state)
+            print(\"Après MixColumns :\")
+            print(np.array(state))
+        
+        # AddRoundKey
+        state = add_round_key(state, key)  # Dans une implémentation réelle, ce serait une clé de round différente
+        print(\"Après AddRoundKey :\")
+        print(np.array(state))
+    
+    # Convertir l'état final en texte
+    ciphertext = matrix_to_text(state)
+    return ciphertext
+
+# Exemple d'utilisation
+plaintext = \"HELLO AES\"
+key = \"SECRETKEY1234567\"
+
+print(\"Texte clair :\", plaintext)
+print(\"Clé :\", key)
+
+ciphertext = aes_encrypt(plaintext, key)
+print(\"\nTexte chiffré :\", repr(ciphertext))
+```
+
+## Génération des clés de round
+
+L'AES utilise un processus appelé \"Key Schedule\" pour générer les clés de chaque round à partir de la clé principale.
+
+```python
+def key_expansion(key):
+    \"\"\"Génération des clés de round (simplifiée)\"\"\"
+    # Dans une implémentation réelle, ceci serait plus complexe
+    round_keys = []
+    
+    # La clé initiale est la première clé de round
+    round_keys.append(key)
+    
+    # Générer les clés suivantes (simplifié)
+    for i in range(10):  # Pour AES-128
+        # Dans l'AES réel, on utilise la clé précédente + une constante de ronde
+        # et des transformations comme SubWord et RotWord
+        new_key = [[(key[r][c] + i + 1) % 256 for c in range(4)] for r in range(4)]
+        round_keys.append(new_key)
+        key = new_key
+    
+    return round_keys
+
+# Exemple d'utilisation du Key Schedule
+key = text_to_matrix(\"SECRETKEY1234567\")
+round_keys = key_expansion(key)
+
+print(\"Clé initiale :\")
+print(np.array(key))
+
+print(\"\nClés de round :\")
+for i, rk in enumerate(round_keys):
+    print(f\"Round {i} :\")
+    print(np.array(rk))
+```
+
+## Exercice : Implémentation du déchiffrement AES
+
+Implémentez le déchiffrement AES en inversant les opérations de chiffrement.
+
+### Instructions
+
+1. Inversez l'ordre des opérations
+2. Utilisez les transformations inverses
+3. Appliquez les clés de round dans l'ordre inverse
+
+### Exemple de code
+
+```python
+# Fonction pour InvShiftRows
+def inv_shift_rows(state):
+    \"\"\"Appliquer InvShiftRows à l'état\"\"\"
+    # Décaler la ligne 1 d'un cran vers la droite
+    state[1] = state[1][-1:] + state[1][:-1]
+    
+    # Décaler la ligne 2 de deux crans
+    state[2] = state[2][-2:] + state[2][:-2]
+    
+    # Décaler la ligne 3 de trois crans
+    state[3] = state[3][-3:] + state[3][:-3]
+    
+    return state
+
+# Fonction pour InvSubBytes
+def inv_sub_bytes(state, inv_sbox):
+    \"\"\"Appliquer InvSubBytes à l'état\"\"\"
+    for i in range(4):
+        for j in range(4):
+            state[i][j] = inv_sbox[state[i][j]]
+    return state
+
+# Fonction de déchiffrement AES simplifiée
+def aes_decrypt(ciphertext, key_text):
+    \"\"\"Déchiffrement AES simplifié\"\"\"
+    # Créer la S-box et son inverse
+    sbox = create_sbox()
+    inv_sbox = {v: k for k, v in sbox.items()}  # Inverse de la S-box
+    
+    # Convertir le texte chiffré et la clé en matrices
+    state = text_to_matrix(ciphertext.ljust(16, '\0'))
+    key = text_to_matrix(key_text)
+    
+    # Générer les clés de round
+    round_keys = key_expansion(key)
+    
+    print(\"État initial (texte chiffré) :\")
+    print(np.array(state))
+    
+    # Appliquer la dernière clé de round
+    state = add_round_key(state, round_keys[-1])
+    print(\"\nAprès AddRoundKey initial :\")
+    print(np.array(state))
+    
+    # Rounds principaux (dans l'ordre inverse)
+    rounds = 10  # Pour AES-128
+    for round_num in range(rounds - 1, -1, -1):
+        print(f\"\n--- Round inverse {rounds - round_num} ---\")
+        
+        # AddRoundKey (avec la clé de round appropriée)
+        state = add_round_key(state, round_keys[round_num])
+        print(\"Après AddRoundKey :\")
+        print(np.array(state))
+        
+        # MixColumns inverse (sauf pour le premier round inverse)
+        if round_num > 0:
+            # Dans une implémentation réelle, on utiliserait InvMixColumns
+            print(\"Après InvMixColumns (simplifié) :\")
+            print(np.array(state))
+        
+        # InvShiftRows
+        state = inv_shift_rows(state)
+        print(\"Après InvShiftRows :\")
+        print(np.array(state))
+        
+        # InvSubBytes
+        state = inv_sub_bytes(state, inv_sbox)
+        print(\"Après InvSubBytes :\")
+        print(np.array(state))
+    
+    # Convertir l'état final en texte
+    plaintext = matrix_to_text(state)
+    return plaintext
+
+# Exemple d'utilisation
+ciphertext = \"X\x1b\x0f\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\"  # Exemple de texte chiffré
+key = \"SECRETKEY1234567\"
+
+print(\"Texte chiffré :\", repr(ciphertext))
+print(\"Clé :\", key)
+
+try:
+    plaintext = aes_decrypt(ciphertext, key)
+    print(\"\nTexte déchiffré :\", repr(plaintext))
+except Exception as e:
+    print(\"\nErreur de déchiffrement (implémentation simplifiée) :\", str(e))
+```
+
+## Applications
+
+1. **Sécurité des communications** : HTTPS, SSH, VPN
+2. **Stockage sécurisé** : Disques chiffrés, bases de données
+3. **Applications mobiles** : Chiffrement des données locales
+4. **Systèmes d'exploitation** : Chiffrement de fichiers
+5. **Cartes à puce** : Sécurité des transactions
+6. **Cloud computing** : Protection des données dans le cloud
+
+## Sécurité
+
+L'AES est considéré comme sécurisé contre toutes les attaques pratiques connues :
+- **Cryptanalyse différentielle** : Résistante grâce à sa structure
+- **Cryptanalyse linéaire** : Résistante grâce aux S-boxes
+- **Attaques par force brute** : Impraticable pour AES-128 et plus
+
+## Modes de chiffrement
+
+L'AES peut être utilisé avec différents modes :
+1. **ECB** (Electronic Codebook) : Chaque bloc chiffré indépendamment
+2. **CBC** (Cipher Block Chaining) : Chaque bloc XORé avec le précédent
+3. **CTR** (Counter) : Chiffrement comme un chiffre de flux
+4. **GCM** (Galois/Counter Mode) : Authentification intégrée
+
+L'AES est un algorithme solide et éprouvé qui protège des milliards de transactions numériques chaque jour."
+<Callout type="warning" title="Modes d’opération (rappel)">
+  Évitez ECB (révèle les motifs). CBC requiert padding et un IV aléatoire et n’offre pas d’authenticité — combinez avec un MAC (ou préférez GCM). CTR/GCM exigent un nonce unique par clé.
+</Callout>

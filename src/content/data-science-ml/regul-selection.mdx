@@ -1,0 +1,46 @@
+import { StepRail } from '@/components/StepRail'
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Régularisation et sélection de modèles
+
+La régularisation pénalise la complexité pour améliorer la généralisation: L2 lisse, L1 raréfie, et l’early stopping arrête l’entraînement avant sur‑apprentissage. La sélection de modèles confronte plusieurs familles et hyperparamètres avec un protocole de validation commun, puis fige les choix avant de mesurer sur le test. La double validation croisée aide à estimer honnêtement la performance quand l’échantillon est limité.
+
+Documenter les choix, les métriques et les ressources utilisées permet de reproduire les résultats et d’éviter les conclusions hâtives. Un bon dossier d’expérience raconte l’itération autant que le résultat final.
+
+## Animation: choisir et régler la pénalisation
+
+<StepRail
+  steps={[
+    { title: 'Biais/variance', caption: 'Complexité vs sur‑apprentissage' },
+    { title: 'L2 (ridge)', caption: 'Coefficients lissés ; tous non‑nuls' },
+    { title: 'L1 (lasso)', caption: 'Sparsité ; sélection de variables' },
+    { title: 'Early stopping', caption: 'Arrêter au minimum de validation' },
+    { title: 'Sélection', caption: 'Validation croisée / double CV' },
+  ]}
+  active={0}
+/>
+
+## Playground: pente ridge fermée (1 variable)
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Démo simple: y ≈ a*x + bruit ; ridge fermé
+import random
+random.seed(0)
+
+X=[random.uniform(-2,2) for _ in range(200)]
+Y=[3*x+1+random.gauss(0,0.6) for x in X]
+
+def ridge_slope(X,Y,lmbd):
+    # a_ridge = cov(x,y) / (var(x)+lambda)
+    n=len(X)
+    mx=sum(X)/n; my=sum(Y)/n
+    varx=sum((x-mx)**2 for x in X)
+    cov=sum((x-mx)*(y-my) for x,y in zip(X,Y))
+    return cov/(varx + lmbd)
+
+for l in [0.0, 0.1, 1.0, 5.0]:
+    a=ridge_slope(X,Y,l)
+    print('lambda=',l,' slope≈', round(a,3))
+`}
+/>

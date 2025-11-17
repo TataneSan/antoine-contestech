@@ -1,0 +1,59 @@
+import { CompactFlow } from '@/components/CompactFlow'
+import { CountUp } from '@/components/animations/CountUp'
+import { TiltCard } from '@/components/animations/TiltCard'
+import { Marquee } from '@/components/animations/Marquee'
+
+# Feature flags et livraisons progressives
+
+Découpler livraison et exposition permet d’activer une fonctionnalité sans redéployer. Les feature flags contrôlent l’accès par utilisateur, segment ou pourcentage, et s’intègrent aux déploiements canary pour limiter l’impact d’un défaut. Les décisions d’activation se tracent, se revertent rapidement et s’alignent avec les SLO.
+
+La discipline consiste à supprimer les drapeaux devenus inutiles, à tester les chemins actifs et inactifs, et à documenter l’intention de chaque drapeau. Un système simple et centralisé évite la dérive des comportements entre services.
+
+## Parcours visuel (sans code)
+
+<CompactFlow
+  color="emerald"
+  steps={[
+    { title: 'Déclarer', caption: 'Nom, description, propriétaire, expiry' },
+    { title: 'Cibler', caption: 'Segments (pays, plan), % de trafic' },
+    { title: 'Activer', caption: 'Canary → 5% → 25% → 100%' },
+    { title: 'Tracer', caption: 'Logs/metrics d’activation et erreurs' },
+    { title: 'Retirer', caption: 'Nettoyer le code et supprimer le flag' },
+  ]}
+/>
+
+## Rollout progressif
+
+<div className="flex gap-6 items-end">
+  <div className="text-2xl font-semibold"><CountUp to={5} suffix="%" /></div>
+  <div className="text-2xl font-semibold"><CountUp to={25} suffix="%" /></div>
+  <div className="text-2xl font-semibold"><CountUp to={100} suffix="%" /></div>
+</div>
+
+## Segments courants
+
+<Marquee className="mt-3 py-2 border rounded-xl px-3 bg-slate-50 dark:bg-slate-900/30" speed="slow">
+  <span>beta-testers</span>
+  <span>plan_pro</span>
+  <span>pays=FR</span>
+  <span>mobile_ios</span>
+  <span>ab_test=variant_b</span>
+</Marquee>
+
+## Bons réflexes
+
+<div className="grid md:grid-cols-3 gap-4 mt-2">
+  <TiltCard className="p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+    <div className="font-medium mb-1">Éphémères</div>
+    <div className="text-sm text-slate-600 dark:text-slate-300">Supprimez les flags après déploiement définitif (date d’expiration, owner).</div>
+  </TiltCard>
+  <TiltCard className="p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+    <div className="font-medium mb-1">Traçables</div>
+    <div className="text-sm text-slate-600 dark:text-slate-300">Loggez l’état des flags par requête pour diagnostiquer un comportement.</div>
+  </TiltCard>
+  <TiltCard className="p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+    <div className="font-medium mb-1">Testés</div>
+    <div className="text-sm text-slate-600 dark:text-slate-300">Couvrez code on/off; documentez l’intention et le plan de rollback.</div>
+  </TiltCard>
+  
+</div>

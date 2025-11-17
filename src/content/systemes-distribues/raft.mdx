@@ -1,0 +1,155 @@
+import { RaftTimelineAnimation } from '@/components/RaftTimelineAnimation'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+import { StepRail } from '@/components/StepRail'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+
+export const raftSteps = [
+  {
+    title: 'Timeout et candidature',
+    description: 'Le suiveur C ne reçoit plus de heartbeats. Il incrémente le terme et se déclare candidat, puis sollicite les votes de ses pairs.',
+    nodes: [
+      { id: 'A', label: 'Nœud A', role: 'follower', term: 4, lastLog: '(idx 12, term 4)', commitIndex: 12, votedFor: null, note: 'Toujours suiveur, journal à jour.' },
+      { id: 'B', label: 'Nœud B', role: 'follower', term: 4, lastLog: '(idx 12, term 4)', commitIndex: 12, votedFor: null, note: 'Heartbeat reçu juste avant la coupure.' },
+      { id: 'C', label: 'Nœud C', role: 'candidate', term: 5, lastLog: '(idx 12, term 4)', commitIndex: 12, votedFor: 'C', highlight: 'new', note: 'Timeout → devient candidat (terme 5).' },
+    ],
+  },
+  {
+    title: 'Majorité atteinte',
+    description: 'A et B accordent leur vote à C car son journal est au moins aussi à jour. C devient leader et fixe son compteur de commit.',
+    nodes: [
+      { id: 'A', label: 'Nœud A', role: 'follower', term: 5, lastLog: '(idx 12, term 4)', commitIndex: 12, votedFor: 'C', highlight: 'match', note: 'Vote pour C → heartbeat attendu.' },
+      { id: 'B', label: 'Nœud B', role: 'follower', term: 5, lastLog: '(idx 12, term 4)', commitIndex: 12, votedFor: 'C', highlight: 'match', note: 'Journal aligné, accepte le leader.' },
+      { id: 'C', label: 'Leader C', role: 'leader', term: 5, lastLog: '(idx 12, term 4)', commitIndex: 12, votedFor: 'C', highlight: 'new', note: 'Envoie immédiatement des heartbeats AppendEntries.' },
+    ],
+  },
+  {
+    title: 'Réplication d’une nouvelle commande',
+    description: 'Le client soumet “setBalance(42)”. Le leader l’ajoute à son journal (idx 13, term 5) et l’envoie aux suiveurs jusqu’à atteindre la majorité.',
+    nodes: [
+      { id: 'A', label: 'Nœud A', role: 'follower', term: 5, lastLog: '(idx 13, term 5)', commitIndex: 12, votedFor: 'C', highlight: 'match', note: 'Entrée reçue mais pas encore confirmée.' },
+      { id: 'B', label: 'Nœud B', role: 'follower', term: 5, lastLog: '(idx 12, term 4)', commitIndex: 12, votedFor: 'C', highlight: 'lagging', note: 'Paquet perdu → journal en retard.' },
+      { id: 'C', label: 'Leader C', role: 'leader', term: 5, lastLog: '(idx 13, term 5)', commitIndex: 12, votedFor: 'C', highlight: 'match', note: 'Réessaie AppendEntries tant que B n’a pas répondu.' },
+    ],
+  },
+  {
+    title: 'Commit et application',
+    description: 'Une fois A et C alignés, l’index 13 devient engagé. B est rattrapé lors du heartbeat suivant et la commande est appliquée partout.',
+    nodes: [
+      { id: 'A', label: 'Nœud A', role: 'follower', term: 5, lastLog: '(idx 13, term 5)', commitIndex: 13, votedFor: 'C', highlight: 'match', note: 'Applique la commande sur la machine d’état.' },
+      { id: 'B', label: 'Nœud B', role: 'follower', term: 5, lastLog: '(idx 13, term 5)', commitIndex: 13, votedFor: 'C', highlight: 'match', note: 'Heartbeats successifs rattrapent B.' },
+      { id: 'C', label: 'Leader C', role: 'leader', term: 5, lastLog: '(idx 13, term 5)', commitIndex: 13, votedFor: 'C', highlight: 'match', note: 'Répond au client : la valeur est durable.' },
+    ],
+  },
+  {
+    title: 'Partition et nouveau leader',
+    description: 'C devient isolé. A et B forment une majorité, déclenchent un nouveau terme et élisent A. Les entrées engagées restent préservées.',
+    nodes: [
+      { id: 'A', label: 'Leader A', role: 'leader', term: 6, lastLog: '(idx 13, term 5)', commitIndex: 13, votedFor: 'A', highlight: 'new', note: 'Nouvelle élection, continue à envoyer heartbeats au quorum.' },
+      { id: 'B', label: 'Nœud B', role: 'follower', term: 6, lastLog: '(idx 13, term 5)', commitIndex: 13, votedFor: 'A', highlight: 'match', note: 'Reste aligné, refuse les AppendEntries obsolètes de C.' },
+      { id: 'C', label: 'Ancien leader C', role: 'candidate', term: 6, lastLog: '(idx 13, term 5)', commitIndex: 13, votedFor: 'C', highlight: 'lagging', note: 'Ne peut réunir de majorité → redeviendra suiveur à la reconnexion.' },
+    ],
+  },
+]
+
+export const appendEntriesSteps = [
+  'Le leader ajoute l’entrée au journal local (index + 1, terme courant).',
+  'Il envoie AppendEntries(prevLogIndex, prevLogTerm, entry) aux suiveurs.',
+  'Les suiveurs vérifient que leur journal correspond à prevLogIndex/Term; sinon ils reculent.',
+  'Dès qu’une majorité confirme, le leader met commitIndex à jour et notifie les suiveurs.',
+]
+
+# Raft en pratique
+
+Raft implémente un consensus répliqué autour d’un leader. Chaque serveur maintient un journal ordonné d’entrées de machine d’état. Les nœuds démarrent suiveurs ; lorsqu’ils ne reçoivent plus de heartbeats AppendEntries pendant un délai aléatoire, ils deviennent candidats, incrémentent le terme, et demandent les votes de leurs pairs. Le premier à réunir une majorité devient leader et envoie des heartbeats afin de rester élu.
+
+La sécurité repose sur deux invariants complémentaires :
+
+- **Up-to-date voting** : un serveur ne vote que pour un candidat dont le dernier couple (index, terme) est au moins aussi récent que le sien. Ainsi, un leader élu possède forcément toutes les entrées engagées.
+- **Majorité pour le commit** : une entrée est engagée si elle se trouve dans un journal de leader et chez une majorité de serveurs. Toute future majorité contiendra donc cette entrée.
+
+En combinant ces règles avec des timeouts aléatoires, Raft garantit un comportement déterministe même lors de partitions temporaires. Lorsqu’un leader actif est coupé du quorum, il ne peut plus engager de nouvelles entrées ; il redeviendra suiveur en découvrant un terme plus élevé.
+
+## Animation : cycle d’élection et réplication
+
+<RaftTimelineAnimation steps={raftSteps} />
+
+Cette animation met en scène un cluster à trois nœuds. On observe la transition follower → candidate → leader, puis la réplication d’une commande et enfin la résilience face à une partition. Les couleurs de bordures signalent l’alignement des journaux. Cette visualisation permet de confirmer les deux garanties fondamentales : absence de divergence des entrées engagées, et capacité à faire progresser la machine d’état dès que le quorum est rétabli.
+
+## Pas-à-pas : AppendEntries
+
+<StepByStepAnimation steps={appendEntriesSteps}>
+  <div>
+    Le leader inscrit la commande en mémoire persistante avant toute diffusion. Si le serveur tombe juste après, l’entrée sera rejouée au redémarrage.
+  </div>
+  <div>
+    <code>prevLogIndex</code> et <code>prevLogTerm</code> forment le contrat de cohérence. Chaque follower peut détecter une divergence en comparant sa propre entrée.
+  </div>
+  <div>
+    En cas de mismatch, le follower décrémente son index et renvoie un refus. Le leader retente avec un préfixe plus court jusqu’à retrouver un suffixe commun.
+  </div>
+  <div>
+    Une fois la majorité acquise, le leader avance <code>commitIndex</code>, répond au client et inclut l’index engagé dans les prochains heartbeats pour que les suiveurs appliquent la commande.
+  </div>
+</StepByStepAnimation>
+
+```python
+# Pseudo-code condensé pour AppendEntries côté suiveur
+if term < currentTerm:
+    return False
+if log[prevLogIndex].term != prevLogTerm:
+    delete_from(prevLogIndex)
+    return False
+append(entry)
+if leaderCommit > commitIndex:
+    commitIndex = min(leaderCommit, index_last_entry)
+return True
+```
+
+## Sequencer : lecture et écriture synchrones
+
+<SequenceDiagram
+  lanes={["Client", "Leader", "Suiveur 1", "Suiveur 2"]}
+  messages={[
+    { from: 'Client', to: 'Leader', label: 'Commande setBalance(42)', color: 'blue' },
+    { from: 'Leader', to: 'Suiveur 1', label: 'AppendEntries(term=5, idx=13)' },
+    { from: 'Leader', to: 'Suiveur 2', label: 'AppendEntries(term=5, idx=13)' },
+    { from: 'Suiveur 1', to: 'Leader', label: 'ACK + apply' },
+    { from: 'Suiveur 2', to: 'Leader', label: 'ACK retardé' },
+    { from: 'Leader', to: 'Client', label: 'OK (commit idx = 13)' },
+  ]}
+/>
+
+La latence perçue dépend du temps nécessaire pour obtenir la majorité. On peut optimiser via des pipelines (envoyer plusieurs entrées à la fois) et des groupes de commit. Les suiveurs diffusent ensuite l’état engagé à leurs clients locaux, offrant une lecture cohérente dès que le commit est confirmé.
+
+## Bonnes pratiques de mise en œuvre
+
+- **Persistance** : écrire le terme actuel, le vote accordé et les entrées de journal avant d’envoyer une réponse réseau.
+- **Timeouts avec jitter** : randomiser les délais d’élection pour éviter les candidatures synchrones (généralement 150–300 ms).
+- **Snapshots** : compacter le journal lorsque l’index engagé dépasse un seuil. Envoyer des snapshots permet aux nouveaux nœuds de rattraper rapidement l’état.
+- **Leadership transfert** : avant maintenance, demander au leader de céder la main à un suiveur à jour (évite la coupure numérique).
+- **Observation** : exposer les métriques `currentTerm`, `commitIndex`, `lastApplied` et la taille du journal pour diagnostiquer les décalages.
+
+<Callout type="warning" title="Clients idempotents">
+  Les requêtes peuvent être rejouées si le leader bascule juste après avoir répondu mais avant que le client ne reçoive l’accusé. Utilisez des identifiants de commande ou un registre de déduplication côté application.
+</Callout>
+
+## Comparaison avec Paxos
+
+- Raft sépare explicitement l’élection (RequestVote) et la réplication (AppendEntries), offrant une implémentation plus structurée.
+- La machine d’état unique simplifie l’intégration applicative. Paxos multi-instance demande souvent une couche de log supplémentaire.
+- Raft impose un leader unique ; Paxos permet un multi-leader mais complexifie la convergence. Le choix dépend du besoin en débit d’écriture et de la simplicité de supervision.
+
+## Quiz
+
+<Quiz
+  question="Pourquoi Raft exige-t-il qu’un leader possède un journal au moins aussi à jour que la majorité ?"
+  choices={[
+    'Pour maximiser la bande passante',
+    'Pour garantir que les entrées déjà engagées ne disparaissent pas',
+    'Pour réduire la taille des snapshots',
+  ]}
+  answerIndex={1}
+  explanation="Un leader moins à jour pourrait écraser des entrées déjà engagées chez la majorité. En imposant un journal à jour, Raft maintient l’invariance des entrées engagées."
+/>

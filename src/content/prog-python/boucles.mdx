@@ -1,0 +1,59 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Boucles et contrôle
+
+Les boucles constituent un mécanisme fondamental qui permet de répéter des actions et de parcourir des collections sans avoir à dupliquer du code. Python propose deux structures principales : la boucle `for` qui itère sur des séquences et la boucle `while` qui s'exécute tant qu'une condition reste vraie. Ces structures sont enrichies par des instructions de contrôle comme `break` et `continue`, ainsi que par des compréhensions de listes qui offrent une syntaxe concise pour construire des collections.
+
+```python
+for i in range(5):
+    print(i)
+
+i = 0
+while i < 3:
+    print('i=', i)
+    i += 1
+```
+
+Le mot-clé `break` permet d'interrompre immédiatement une boucle, tandis que `continue` passe directement à l'itération suivante sans exécuter le reste du corps de la boucle. Python offre également une fonctionnalité unique avec la clause `else` associée aux boucles : le bloc `else` s'exécute uniquement si la boucle se termine normalement, sans avoir été interrompue par un `break`.
+
+```python
+for i in range(6):
+    if i % 2 == 1:
+        continue
+    if i == 4:
+        break
+    print(i)
+```
+
+## Playground
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Table de multiplication
+n = 5
+for i in range(1, 11):
+    print(f"{n} x {i} = {n*i}")
+`}
+/>
+
+## Exercices
+
+Ces exercices vous permettront de mettre en pratique les différentes formes de boucles et de contrôle de flux :
+
+- Calculez la somme des nombres de 1 à N en utilisant la fonction `range`.
+- Écrivez un programme qui compte le nombre de voyelles dans une chaîne de caractères.
+- Générez la suite de Fibonacci jusqu'à ce que les valeurs dépassent 1000.
+
+## Compréhensions et générateurs
+
+Les compréhensions de listes, de dictionnaires et d'ensembles permettent de créer des collections de manière déclarative et lisible. Cette approche rend le code plus expressif en capturant l'intention de transformation directement dans la syntaxe. Les générateurs, quant à eux, utilisent le mot-clé `yield` pour produire des séquences paresseuses qui ne calculent leurs valeurs qu'à la demande, ce qui les rend particulièrement économes en mémoire pour le traitement de grandes quantités de données.
+
+```python
+squares = [x*x for x in range(10) if x%2==0]
+def fib(n):
+    a,b=0,1
+    while n>0:
+        yield a
+        a,b=b,a+b
+        n-=1
+```

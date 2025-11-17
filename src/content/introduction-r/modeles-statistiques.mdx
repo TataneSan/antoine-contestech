@@ -1,0 +1,42 @@
+# Modèles statistiques et apprentissage supervisé
+
+R brille lorsqu’il s’agit d’ajuster un modèle, de l’évaluer et de l’expliquer. Ce chapitre présente deux niveaux d’outillage : la simplicité de `lm`/`glm` pour les modèles classiques, puis la flexibilité du métapackage `tidymodels` pour gérer des workflows complets.
+
+## 1. Modèle linéaire et diagnostics
+
+```r
+modele <- lm(note ~ heures_revision + filiere, data = notes)
+summary(modele)
+```
+
+Nous analysons la sortie : coefficients, erreurs standard, R². Les diagnostics (`broom::augment`) permettent d’inspecter les résidus, de vérifier l’homoscédasticité et de repérer les points influents (`influence.measures`). Nous construisons des graphiques ciblés (`ggplot2`) pour visualiser ces résidus.
+
+## 2. Pipelines avec tidymodels
+
+Pour des workflows plus complexes, `tidymodels` harmonise l’ensemble du processus : division entraînement/test (`initial_split`), préparation des données (`recipes`), choix du modèle (`parsnip`), évaluation (`yardstick`) et tuning (`tune`).
+
+```r
+library(tidymodels)
+set.seed(123)
+
+split <- initial_split(notes, prop = 0.8, strata = reussite)
+train <- training(split)
+test <- testing(split)
+
+recette <- recipe(reussite ~ ., data = train) |>
+  step_dummy(all_nominal_predictors()) |>
+  step_normalize(all_numeric_predictors())
+
+modele <- logistic_reg() |> set_engine("glm")
+workflow <- workflow() |> add_recipe(recette) |> add_model(modele)
+fit <- fit(workflow, data = train)
+
+pred <- predict(fit, test) |> bind_cols(predict(fit, test, type = "prob"))
+metrics(pred, truth = reussite, estimate = .pred_class)
+```
+
+## Atelier
+
+1. Ajoutez une validation croisée (`vfold_cv`) et comparez logistic regression, arbre de décision et forêt aléatoire via `tune_grid`.
+2. Évaluez les modèles avec une matrice de confusion (`conf_mat`) et tracez la courbe ROC (`roc_curve`).
+3. Documentez vos conclusions dans un rapport Quarto en expliquant le choix final du modèle et ses limites.

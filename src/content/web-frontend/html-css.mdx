@@ -1,0 +1,44 @@
+import { StepRail } from '@/components/StepRail'
+
+# HTML et CSS modernes
+
+Commencez par un HTML sémantique: `<header>`, `<nav>`, `<main>`, `<section>`, `<article>`, `<footer>`. Associez chaque input à un label, structurez vos titres en niveau (h1→h2→h3).
+
+En CSS, pensez “layout d’abord”. Flexbox organise en ligne/colonne, Grid aligne des zones. Déclarez des variables (custom properties) pour les couleurs/espaces et créez un système simple (8, 16, 24…).
+
+Exemple:
+
+```html
+<main class="container">
+  <article class="card">
+    <h1>Inscription</h1>
+    <form>
+      <label for="email">Email</label>
+      <input id="email" type="email" required />
+      <button>Valider</button>
+    </form>
+  </article>
+  
+</main>
+```
+
+```css
+:root { --space: 1rem; --radius: .5rem; }
+.container { max-width: 720px; margin: 0 auto; padding: var(--space); }
+.card { background: white; border-radius: var(--radius); padding: calc(2*var(--space)); }
+@media (prefers-color-scheme: dark) { .card { background: #0f172a; color: #e2e8f0; } }
+```
+
+Mini‑exercice: créez une grille 2 colonnes responsive qui passe en 1 colonne sous 640px, avec des cartes à coins arrondis et ombre légère.
+
+## Animation: pipeline de rendu
+
+<StepRail
+  steps={[
+    { title: 'HTML', caption: 'Construction du DOM' },
+    { title: 'CSS', caption: 'CSSOM et calcul des styles' },
+    { title: 'Layout', caption: 'Tailles et positions' },
+    { title: 'Paint/Composite', caption: 'Pixels et calques' },
+  ]}
+  active={0}
+/>

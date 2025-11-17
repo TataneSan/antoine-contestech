@@ -1,0 +1,38 @@
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Mise en production des modèles
+
+Mettre un modèle en production ne se résume pas à exposer une API. On définit des contrats d’entrées et de sorties, on versionne le modèle et ses dépendances, et on surveille la latence, les erreurs et la dérive de données. Les tests d’intégration couvrent le pipeline de features autant que l’inférence.
+
+La stratégie de déploiement alterne canary, A/B et shadow traffic pour limiter les risques. Le feedback de production alimente un processus d’amélioration continue avec des données fraîches et des protocoles de ré‑entraînement maîtrisés.
+
+## Animation: du labo à la prod
+
+<StepRail
+  steps={[
+    { title: 'Contrat', caption: 'Schéma d’entrée/sortie stable' },
+    { title: 'Packaging', caption: 'Versionner modèle + dépendances' },
+    { title: 'CI/CD', caption: 'Tests + benchmark + sécurité' },
+    { title: 'Déploiement', caption: 'Canary/A‑B/Shadow' },
+    { title: 'Surveillance', caption: 'Latence, erreurs, dérive' },
+    { title: 'Ré‑entraînement', caption: 'Datasets frais, protocole' },
+  ]}
+  active={0}
+/>
+
+## Diagramme: canary contrôlé
+
+<SequenceDiagram
+  lanes={["Client", "Gateway", "Model v1", "Model v2 (canary)"]}
+  messages={[
+    { from: 'Client', to: 'Gateway', label: 'POST /infer', color: 'blue' },
+    { from: 'Gateway', to: 'Model v1', label: 'Routage 95%' },
+    { from: 'Gateway', to: 'Model v2 (canary)', label: 'Routage 5%' },
+    { from: 'Model v1', to: 'Gateway', label: 'Réponse + métriques' },
+    { from: 'Model v2 (canary)', to: 'Gateway', label: 'Réponse + métriques' },
+    { from: 'Gateway', to: 'Client', label: '200 (selon branche)' },
+  ]}
+/>
+
+Mini‑exercice: définissez les SLI/SLO (latence p95, taux d’erreur, drift de features) et les seuils de promotion/rollback d’un canary. Décrivez le protocole de ré‑entraînement (fenêtre de données, validation hors‑ligne, tests d’intégration).

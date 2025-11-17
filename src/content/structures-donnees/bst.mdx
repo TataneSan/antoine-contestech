@@ -1,0 +1,280 @@
+import { BSTVisualizer } from '@/components/BSTVisualizer'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+
+# Arbres binaires de recherche (BST)
+
+À quoi ça sert: maintenir un ensemble ordonné pour rechercher/inserer/supprimer efficacement (O(log n) si équilibré). Comment: invariant d’ordre (gauche < racine < droite), opérations de base, et quand préférer une variante équilibrée.
+
+## Propriété fondamentale
+
+Pour chaque nœud N :
+- Toutes les valeurs dans le sous-arbre gauche de N sont < valeur(N)
+- Toutes les valeurs dans le sous-arbre droit de N sont > valeur(N)
+- Cette propriété s'applique récursivement à tous les sous-arbres
+
+## Animation interactive
+
+Voici une animation qui illustre le fonctionnement d'un arbre binaire de recherche :
+
+<BSTVisualizer />
+
+## Opérations principales
+
+### Recherche
+
+La recherche dans un BST est efficace grâce à la propriété de recherche :
+
+```python
+class Noeud:
+    def __init__(self, valeur):
+        self.valeur = valeur
+        self.gauche = None
+        self.droit = None
+
+def rechercher(noeud, valeur):
+    # Cas de base : arbre vide ou valeur trouvée
+    if noeud is None or noeud.valeur == valeur:
+        return noeud
+    
+    # Si la valeur est plus petite, rechercher dans le sous-arbre gauche
+    if valeur < noeud.valeur:
+        return rechercher(noeud.gauche, valeur)
+    
+    # Sinon, rechercher dans le sous-arbre droit
+    return rechercher(noeud.droit, valeur)
+
+# Exemple d'utilisation
+#       50
+#      /  \
+#     30   70
+#    / \   / \
+#   20 40 60 80
+
+racine = Noeud(50)
+racine.gauche = Noeud(30)
+racine.droit = Noeud(70)
+racine.gauche.gauche = Noeud(20)
+racine.gauche.droit = Noeud(40)
+racine.droit.gauche = Noeud(60)
+racine.droit.droit = Noeud(80)
+
+resultat = rechercher(racine, 40)
+print(f"Valeur trouvée: {resultat.valeur if resultat else 'Non trouvée'}")
+```
+
+### Insertion
+
+L'insertion suit le même principe que la recherche :
+
+```python
+def inserer(noeud, valeur):
+    # Si l'arbre est vide, créer un nouveau nœud
+    if noeud is None:
+        return Noeud(valeur)
+    
+    # Sinon, insérer récursivement dans le sous-arbre approprié
+    if valeur < noeud.valeur:
+        noeud.gauche = inserer(noeud.gauche, valeur)
+    elif valeur > noeud.valeur:
+        noeud.droit = inserer(noeud.droit, valeur)
+    # Si valeur == noeud.valeur, on ne fait rien (pas de doublons)
+    
+    return noeud
+
+# Exemple d'insertion
+racine = inserer(racine, 25)
+print("Arbre après insertion de 25")
+```
+
+### Suppression
+
+La suppression est plus complexe car elle doit maintenir la propriété de BST :
+
+```python
+def supprimer(noeud, valeur):
+    # Cas de base : arbre vide
+    if noeud is None:
+        return noeud
+    
+    # Si la valeur à supprimer est plus petite, aller à gauche
+    if valeur < noeud.valeur:
+        noeud.gauche = supprimer(noeud.gauche, valeur)
+    # Si la valeur à supprimer est plus grande, aller à droite
+    elif valeur > noeud.valeur:
+        noeud.droit = supprimer(noeud.droit, valeur)
+    else:
+        # Valeur trouvée, c'est le nœud à supprimer
+        
+        # Cas 1 : Nœud sans enfants (feuille)
+        if noeud.gauche is None and noeud.droit is None:
+            return None
+        
+        # Cas 2 : Nœud avec un seul enfant
+        if noeud.gauche is None:
+            return noeud.droit
+        if noeud.droit is None:
+            return noeud.gauche
+        
+        # Cas 3 : Nœud avec deux enfants
+        # Trouver le successeur in-order (plus petit dans le sous-arbre droit)
+        successeur = trouver_min(noeud.droit)
+        
+        # Remplacer la valeur du nœud par celle du successeur
+        noeud.valeur = successeur.valeur
+        
+        # Supprimer le successeur
+        noeud.droit = supprimer(noeud.droit, successeur.valeur)
+    
+    return noeud
+
+def trouver_min(noeud):
+    """Trouver le nœud avec la valeur minimale"""
+    while noeud.gauche is not None:
+        noeud = noeud.gauche
+    return noeud
+
+# Exemple de suppression
+racine = supprimer(racine, 30)
+print("Arbre après suppression de 30")
+```
+
+#### Animation: les 3 cas de suppression
+
+<StepByStepAnimation steps={["Feuille", "Un enfant", "Deux enfants"]}>
+  <div data-title="Feuille">
+    Supprimer une feuille revient à la détacher: le pointeur du parent vers ce nœud devient <code>null</code>. L’invariant du BST reste intact.
+  </div>
+  <div data-title="Un enfant">
+    On « by‑passe » le nœud: le parent pointe directement vers l’unique enfant (gauche ou droit). Complexité O(h).
+  </div>
+  <div data-title="Deux enfants">
+    Remplacer la valeur par celle du successeur (minimum du sous‑arbre droit), puis supprimer ce successeur (cas feuille/un enfant). L’ordre est préservé.
+  </div>
+</StepByStepAnimation>
+
+## Parcours
+
+Les parcours d'arbres binaires de recherche produisent des séquences ordonnées :
+
+```python
+def parcours_infixe(noeud):
+    """Parcours infixé : gauche, racine, droit (ordonné)"""
+    if noeud:
+        parcours_infixe(noeud.gauche)
+        print(noeud.valeur, end=' ')
+        parcours_infixe(noeud.droit)
+
+def parcours_prefixe(noeud):
+    """Parcours préfixé : racine, gauche, droit"""
+    if noeud:
+        print(noeud.valeur, end=' ')
+        parcours_prefixe(noeud.gauche)
+        parcours_prefixe(noeud.droit)
+
+def parcours_postfixe(noeud):
+    """Parcours postfixé : gauche, droit, racine"""
+    if noeud:
+        parcours_postfixe(noeud.gauche)
+        parcours_postfixe(noeud.droit)
+        print(noeud.valeur, end=' ')
+
+# Exemple
+print("Parcours infixe (ordonné): ", end='')
+parcours_infixe(racine)
+print()
+
+print("Parcours préfixe: ", end='')
+parcours_prefixe(racine)
+print()
+
+print("Parcours postfixe: ", end='')
+parcours_postfixe(racine)
+print()
+```
+
+## Complexité
+
+| Opération | Meilleur cas | Cas moyen | Pire cas |
+|-----------|--------------|-----------|----------|
+| Recherche | O(log n)     | O(log n)  | O(n)     |
+| Insertion | O(log n)     | O(log n)  | O(n)     |
+| Suppression | O(log n)   | O(log n)  | O(n)     |
+
+Le pire cas O(n) se produit quand l'arbre est dégénéré en une liste (par exemple, si les valeurs sont insérées en ordre croissant).
+
+## Exercice : Vérifier si un arbre est un BST
+
+Implémentez une fonction qui vérifie si un arbre binaire est un arbre binaire de recherche valide.
+
+### Instructions
+
+1. Créez une fonction `est_bst(noeud, min_val, max_val)` qui vérifie si un arbre est un BST.
+2. Utilisez des bornes pour vérifier que chaque nœud respecte les contraintes.
+3. Un nœud est valide s'il est dans les bornes et si ses sous-arbres sont valides.
+
+### Exemple de code
+
+```python
+class Noeud:
+    def __init__(self, valeur):
+        self.valeur = valeur
+        self.gauche = None
+        self.droit = None
+
+def est_bst(noeud, min_val=float('-inf'), max_val=float('inf')):
+    # Un arbre vide est un BST
+    if noeud is None:
+        return True
+    
+    # Vérifier si la valeur du nœud est dans les bornes
+    if not (min_val < noeud.valeur < max_val):
+        return False
+    
+    # Vérifier récursivement les sous-arbres avec des bornes mises à jour
+    return (est_bst(noeud.gauche, min_val, noeud.valeur) and
+            est_bst(noeud.droit, noeud.valeur, max_val))
+
+# Exemples
+# Arbre BST valide
+#       50
+#      /  \
+#     30   70
+#    / \   / \
+#   20 40 60 80
+
+racine1 = Noeud(50)
+racine1.gauche = Noeud(30)
+racine1.droit = Noeud(70)
+racine1.gauche.gauche = Noeud(20)
+racine1.gauche.droit = Noeud(40)
+racine1.droit.gauche = Noeud(60)
+racine1.droit.droit = Noeud(80)
+
+print("Arbre 1 est un BST:", est_bst(racine1))  # True
+
+# Arbre non BST
+#       50
+#      /  \
+#     30   70
+#    / \   / \
+#   20 60 40 80  # 60 > 50, donc invalide
+
+racine2 = Noeud(50)
+racine2.gauche = Noeud(30)
+racine2.droit = Noeud(70)
+racine2.gauche.gauche = Noeud(20)
+racine2.gauche.droit = Noeud(60)  # Erreur: 60 > 50
+racine2.droit.gauche = Noeud(40)  # Erreur: 40 < 50
+racine2.droit.droit = Noeud(80)
+
+print("Arbre 2 est un BST:", est_bst(racine2))  # False
+```
+
+## Applications
+
+1. **Dictionnaires et ensembles** : Pour stocker des paires clé-valeur avec recherche rapide
+2. **Intervalles** : Pour stocker des intervalles avec recherche efficace
+3. **Expressions** : Pour représenter des expressions arithmétiques
+4. **Compression** : Dans les algorithmes de compression comme Huffman
+
+Les arbres binaires de recherche sont une structure de données fondamentale qui combine les avantages des tableaux (recherche ordonnée) et des listes (insertion/suppression efficace).

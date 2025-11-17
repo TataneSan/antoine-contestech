@@ -1,0 +1,85 @@
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+import { KernelCallFlowAnimation } from '@/components/KernelCallFlowAnimation'
+
+# Systèmes d’exploitation
+
+À quoi ça sert: partager le matériel entre programmes, fournir des abstractions sûres (fichiers, processus, sockets) et faire respecter l’isolation. Comment: le noyau arbitre CPU, mémoire et E/S et expose des appels système.
+
+## Services offerts
+
+Le noyau maintient une couche de fichiers virtuelle (VFS) qui uniformise les systèmes de fichiers et expose des opérations simples (`open`, `read`, `write`). Il fournit des API réseau via les sockets, crée et planifie les processus ou threads, et expose des horloges/timers pour cadencer les tâches. La mémoire virtuelle repose sur la MMU : pages, tables multi-niveaux et `mmap` pour partager des segments ou mapper un fichier. Côté sécurité, le noyau gère permissions, utilisateurs/groupes, mécanismes d’isolation (cgroups, namespaces) et, selon les distributions, des politiques renforcées (SELinux, AppArmor).
+
+<Callout type="info" title="Outils à expérimenter">
+  - `strace` pour observer les appels système d’un programme.
+  - `lsof` pour lister les fichiers/sockets ouverts et comprendre qui consomme les ressources.
+  - `htop` / `btop` pour visualiser la planification et les priorités.
+  - `perf stat` pour corréler événements matériels et comportement applicatif.
+</Callout>
+
+<Callout type="info" title="Espace noyau vs espace utilisateur">
+  Un appel système passe en mode noyau (privilèges élevés) pour accéder aux ressources protégées, puis revient en espace utilisateur. Les libc enveloppent ces primitives pour un usage portable.
+</Callout>
+
+## Boot & userland
+
+Au démarrage, le bootloader charge le noyau en mémoire puis lui passe la main. Le noyau initialise les pilotes essentiels, monte le système de fichiers racine et lance `init` (ou `systemd`). Ce dernier démarre les services, monte les volumes restants et, en bout de chaîne, offre un shell ou un environnement graphique à l’utilisateur.
+
+## Appels système (exemples)
+
+Le noyau expose un catalogue d’appels système: `open`/`read`/`write`/`close` pour manipuler des fichiers, `fork`/`exec`/`wait` pour créer des processus, `socket`/`connect`/`accept` pour établir des connexions réseau, ou encore `clone`, `sendfile`, `mmap`, `ioctl` pour des scénarios spécifiques.
+
+Exemple minimaliste (C) lecture d’un fichier:
+
+```c
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdio.h>
+
+int main() {
+  int fd = open("/etc/hostname", O_RDONLY); // syscall via libc
+  if (fd < 0) return 1;
+  char buf[128];
+  ssize_t n = read(fd, buf, sizeof(buf)-1);
+  if (n > 0) { buf[n] = '\0'; printf("%s\n", buf); }
+  close(fd);
+}
+```
+
+## Parcours interactif d’un syscall
+
+<KernelCallFlowAnimation />
+
+## Planification (ordonnancement)
+
+Les politiques courantes incluent Round-Robin, les priorités statiques ou dynamiques, et les files multi-niveaux à rétroaction (MLFQ). Un ordonnanceur préemptif interrompt un processus à l’expiration de son quantum pour donner la main à un autre, ce qui réduit la latence mais nécessite de surveiller la famine (starvation) via des mécanismes de vieillissement. Les métriques suivies sont la latence de réponse, le débit global, l’équité et, pour certaines charges, les garanties temps réel (classes `SCHED_FIFO`, `SCHED_RR`).
+
+## Mémoire virtuelle
+
+Les espaces d’adressage sont découpés en pages (souvent 4 KiB) référencées par des tables multi-niveaux. La TLB accélère les traductions, et une faute de page déclenche le chargement ou l’allocation du bloc manquant. Les processus peuvent obtenir de la mémoire via `brk`/`sbrk` ou `mmap`; le noyau sur-alloue et ne réserve réellement qu’au premier accès (copy-on-write après `fork`). La protection repose sur des bits d’exécution (NX/DEP), l’aléa ASLR et la distinction entre segments privés ou partagés, anonymes ou mappés sur fichier.
+
+## Systèmes de fichiers
+
+Les systèmes de fichiers stockent des inodes (métadonnées) et des répertoires, gèrent liens durs et symboliques et choisissent un mode de protection: journalisation (ext4, XFS) ou copy-on-write (btrfs, ZFS). Le cache page/buffer évite de toucher le disque pour chaque écriture; `fsync` ou les barrières de mémoire forcent la persistance. Les permissions POSIX et les ACLs raffinent le contrôle d’accès, tandis que les namespaces permettent de monter des environnements isolés (`mount`, `pid`, `net`).
+
+<Callout type="warning" title="Points surveillés en production">
+  - Saturation des inodes (beaucoup de petits fichiers) : surveillez `df -i`.
+  - Latence disque élevée : activer le journal écrit en différé peut masquer des pertes; ajustez `commit=` sur ext4.
+  - Contention sur le répertoire `/tmp` partagé : privilégiez des répertoires isolés avec `PrivateTmp` (systemd) ou des volumes dédiés.
+</Callout>
+
+## Quiz
+
+<Quiz
+  question="Quelle séquence crée un nouveau processus et remplace son image par un programme ?"
+  choices={["open → read → write", "fork → exec", "accept → connect", "malloc → free"]}
+  answerIndex={1}
+  explanation="`fork` duplique le processus courant; `exec` remplace l’image du processus enfant par un binaire."
+/>
+
+<Quiz
+  question="Quel mécanisme permet d’éviter l’HoL blocking TCP pour HTTP ?"
+  choices={["MLFQ", "ASLR", "HTTP/2 multiplexage", "Copy‑on‑write"]}
+  answerIndex={2}
+  explanation="HTTP/2 multiplexe plusieurs flux sur une connexion TCP, réduisant l’HoL côté application."
+/>

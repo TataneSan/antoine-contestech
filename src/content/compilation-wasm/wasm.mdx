@@ -1,0 +1,112 @@
+import { WasmPlayground } from '@/components/WasmPlayground'
+import { Callout } from '@/components/Callout'
+
+# WebAssembly
+
+WebAssembly (WASM) est un format binaire portable conçu pour être exécuté dans les navigateurs web. Il permet d'exécuter du code à des vitesses proches du natif, tout en restant sécurisé et sandboxé.
+
+## Format binaire portable
+
+À quoi ça sert: une cible commune pour compiler des langages (C/C++/Rust…) vers le web et d’autres environnements. Comment: un format binaire validé/sandboxé, avec un modèle d’exécution à pile et des types primitifs (i32, i64, f32, f64).
+
+## Exemple de module WASM : Fibonacci
+
+Voici un exemple de module WASM qui calcule le n-ième nombre de la suite de Fibonacci.
+
+### Code source (WAT - WebAssembly Text)
+
+```wat
+(module
+  (func $fib (param $n i32) (result i32)
+    (if (i32.lt_s (local.get $n) (i32.const 2))
+      (then
+        (local.get $n)
+      )
+      (else
+        (i32.add
+          (call $fib (i32.sub (local.get $n) (i32.const 1)))
+          (call $fib (i32.sub (local.get $n) (i32.const 2)))
+        )
+      )
+    )
+  )
+  (export "fib" (func $fib))
+)
+```
+
+### Explication
+
+- La fonction `$fib` prend un paramètre `n` de type `i32` (entier 32 bits) et retourne un `i32`.
+- Si `n` est inférieur à 2, elle retourne `n` directement.
+- Sinon, elle fait un appel récursif à `$fib(n-1)` et `$fib(n-2)` et retourne leur somme.
+
+## Exécution dans le navigateur
+
+Le module WASM est compilé et instancié dans le navigateur. Une fois chargé, ses fonctions exportées peuvent être appelées depuis JavaScript.
+
+### Exemple JavaScript
+
+```javascript
+// Charger et instancier le module WASM
+WebAssembly.instantiateStreaming(fetch('fib.wasm'))
+  .then(result => {
+    const fib = result.instance.exports.fib;
+    console.log(fib(10)); // Affiche 55
+  });
+```
+
+## Playground interactif
+
+<WasmPlayground base64="AGFzbQEAAAABBwFgAn9/AX8DAgEABgcBA2ZpYgAACgkBBwAgACABags=" />
+
+Ce playground exécute un module WASM qui renvoie `42`. Vous pouvez modifier le code WAT et voir le résultat en temps réel.
+
+## Avantages de WebAssembly
+
+- **Performance** : Exécution à des vitesses proches du natif.
+- **Sécurité** : Exécution sandboxée dans le navigateur.
+- **Portabilité** : Fonctionne dans tous les navigateurs modernes.
+- **Interopérabilité** : Peut interagir avec JavaScript et le DOM.
+
+## Limitations
+
+- **Complexité** : Écrire directement en WAT est complexe. Les compilateurs sont généralement utilisés.
+- **Débogage** : Le débogage de WASM peut être plus difficile que le JavaScript.
+- **Taille** : Les modules WASM peuvent être volumineux.
+
+## Exercice : Module WASM pour le carré d'un nombre
+
+Créez un module WASM qui exporte une fonction `square(x)` qui retourne le carré de `x`.
+
+### Instructions
+
+1. Écrivez le code WAT pour une fonction `square` qui prend un paramètre `i32` et retourne son carré.
+2. Utilisez l'instruction `i32.mul` pour effectuer la multiplication.
+3. Exportez la fonction pour qu'elle puisse être appelée depuis JavaScript.
+
+### Exemple de code WAT
+
+```wat
+(module
+  (func $square (param $x i32) (result i32)
+    local.get $x
+    local.get $x
+    i32.mul)
+  (export "square" (func $square))
+)
+```
+
+### Compilation et exécution
+
+Compilez ce code WAT en WASM et testez-le dans le navigateur avec le playground interactif ci-dessous.
+
+## Playground interactif
+
+<WasmPlayground base64="AGFzbQEAAAABBwFgAn9/AX8DAgEABgcBAgMBAAoJAQcAIAAgAWoL" />
+
+<Callout type="info" title="Cas d'usage">
+- Jeux vidéos dans le navigateur.
+- Éditeurs de photo/vidéo en ligne.
+- Applications scientifiques et de calcul.
+- Remplacement de plugins (Flash, Silverlight).
+</Callout>

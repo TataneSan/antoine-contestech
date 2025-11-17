@@ -1,0 +1,163 @@
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+import { StepRail } from '@/components/StepRail'
+
+# REST et APIs
+
+Concevoir une API, c’est définir des ressources stables, des sémantiques claires et des erreurs prévisibles. Au‑delà des verbes, expliquez pourquoi chaque choix existe (idempotence, versionnement, pagination) et comment l’appliquer dans votre contexte.
+
+> Objectifs d’apprentissage
+>
+> - Définir des ressources cohérentes, statuts précis, et gérer l’idempotence.
+> - Documenter erreurs (format stable), pagination, filtrage, tri.
+> - Connaître versionnement et sécurité (auth, rate‑limit, CORS de surface).
+
+## Principes REST
+
+Les ressources exposent des « choses » (users, posts) via des URLs stables (`/users/42`). Évitez d’encoder des verbes dans les chemins. Les représentations se négocient par `Accept`/`Content-Type` avec `application/json` en pratique. Le serveur contrôle la forme; le client exprime une préférence. REST reste stateless: chaque requête porte le contexte nécessaire (auth, locale) sans dépendre d’un état implicite côté serveur. Côté méthodes, GET est sûr et idempotent, POST sert aux créations et actions non idempotentes, PUT remplace une ressource entière, PATCH la modifie partiellement, DELETE est idempotent.
+
+<Callout type="warning" title="PUT vs PATCH">
+  PUT remplace la ressource complète (les champs omis peuvent être réinitialisés), PATCH modifie partiellement (ex: JSON Patch/JSON Merge Patch). Choisissez explicitement et documentez.
+</Callout>
+
+## Bonnes pratiques (avec pourquoi/comment)
+
+Des chemins cohérents (pluriels `/users`, hiérarchies `/posts/123/comments`) aident la lisibilité et le contrôle d’accès. La pagination par offset (`limit/offset`) est simple mais se fragilise quand les données bougent; la pagination par curseur (keyset) reste stable, surtout combinée à un tri déterministe. Le filtrage et le tri sont explicites (`?status=active&sort=-createdAt`) et validés; refuser les filtres inconnus évite les surprises et les requêtes lentes. L’idempotence permet aux clients de rejouer sans crainte: GET/PUT/DELETE sont idempotents; pour les POST, une idempotency‑key permet de rendre la création idempotente. Les codes doivent être précis: 201 avec `Location` pour une création, 204 pour une action sans corps, 409 pour un conflit métier, 422 pour une entité invalide, 429 pour un dépassement de limites.
+
+<Callout type="info" title="Concurrence optimiste">
+  Utilisez des ETags et <code>If-Match</code> pour éviter d’écraser des mises à jour concurrentes. Répondez 412 Precondition Failed si l’ETag ne correspond pas.
+</Callout>
+
+<Callout type="info" title="Erreurs structurées">
+  Retournez un format stable: code machine, message humain, détails, id de trace/corrélation. Exemple (Problem Details):
+
+  ```json
+  {"type":"https://errors.example/validation","title":"Validation failed","status":422,"traceId":"...","errors":[...]}
+  ```
+</Callout>
+
+<Callout type="warning" title="Idempotence">
+  Répéter un POST crée plusieurs ressources; pour rendre une création idempotente, acceptez un idempotency key (header) côté serveur.
+</Callout>
+
+## Exemples
+
+```
+GET /api/users?search=ana
+200 OK
+{"items":[{"id":1,"name":"Ana"}],"total":1}
+
+POST /api/users
+{"name":"Ada"}
+201 Created
+Location: /api/users/2
+```
+
+## OpenAPI minimal (documentation vivante)
+
+Une spec succincte consolide le contrat et alimente la génération de clients.
+
+```yaml
+openapi: 3.0.3
+info:
+  title: Mini API
+  version: 1.0.0
+paths:
+  /users:
+    post:
+      summary: Créer un utilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        '201':
+          description: Créé
+          headers:
+            Location: { description: URL de la ressource, schema: { type: string } }
+        '422':
+          description: Erreur de validation (Problem Details)
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type: { type: string }
+                  title: { type: string }
+                  status: { type: integer }
+                  traceId: { type: string }
+```
+
+## Alternatives
+
+- GraphQL: schéma typé, requêtes flexibles; attention au caching et à la complexité.
+- gRPC: proto + HTTP/2, efficaces pour services internes.
+
+## Sécurité et limites
+
+L’authentification utilise souvent des jetons Bearer (JWT/OAuth2) dans `Authorization`; la portée doit être minimale et les expirations raisonnables. Le rate‑limit se rend visible via `RateLimit-Limit`, `RateLimit-Remaining`, `Retry-After` et des réponses 429 structurées. Côté CORS, autorisez des origines précises et ne combinez jamais `*` avec des credentials. La validation refuse tôt avec des messages clairs sans divulguer de détails sensibles; chaque erreur porte un `traceId` pour l’investigation.
+
+## Versionnement
+
+- Chemin (`/v1/`), sous‑domaine (`v1.api.example.com`) ou en‑tête (ex.: `Accept: application/vnd.example.v1+json`).
+- Stratégie: conserver des versions stables, déprécier avec préavis; éviter les ruptures silencieuses.
+
+## Mini‑quiz
+
+<Quiz
+  question="Quel statut pour une création réussie ?"
+  choices={["200 OK", "201 Created", "204 No Content"]}
+  answerIndex={1}
+  explanation="201 Created, idéalement avec un en‑tête Location vers la ressource."
+/>
+
+## Animation: cycle d’une requête REST
+
+<SequenceDiagram
+  lanes={["Client", "API", "DB"]}
+  messages={[
+    { from: 'Client', to: 'API', label: 'POST /users (JSON)', color: 'blue' },
+    { from: 'API', to: 'DB', label: 'INSERT (validation ok)', color: 'emerald' },
+    { from: 'DB', to: 'API', label: 'id=42' },
+    { from: 'API', to: 'Client', label: '201 + Location: /users/42' },
+    { from: 'Client', to: 'API', label: 'GET /users/42', color: 'violet' },
+    { from: 'API', to: 'Client', label: '200 {id:42,...}' },
+  ]}
+  fragments={[
+    { type: 'region', title: 'Création', fromRow: 0, toRow: 3, lanes: ['Client','API','DB'] },
+    { type: 'region', title: 'Lecture', fromRow: 4, toRow: 5, lanes: ['Client','API'] }
+  ]}
+  progressive
+  showLegend
+/>
+
+### Diagramme: erreur de validation (422, Problem Details)
+
+<SequenceDiagram
+  lanes={["Client","API"]}
+  messages={[
+    { from: 'Client', to: 'API', label: 'POST /users (JSON invalide)', color: 'blue' },
+    { type: 'note', from: 'API', label: 'Validation → erreurs détaillées + traceId', noteSide: 'right' },
+    { type: 'return', from: 'API', to: 'Client', label: '422 application/problem+json', style: 'dashed' },
+  ]}
+  showLegend
+/>
+
+## Animation: décisions de design
+
+<StepRail
+  steps={[
+    { title: 'Ressource', caption: 'Nommer /users, /posts/{id}/comments' },
+    { title: 'Méthodes', caption: 'GET/POST/PUT/PATCH/DELETE (idempotence)' },
+    { title: 'Statuts', caption: '201/204/409/422/429… précis' },
+    { title: 'Erreurs', caption: 'Format stable + traceId' },
+    { title: 'Pagination', caption: 'Offset vs curseur + tri' },
+  ]}
+  active={0}
+/>
+
+Mini‑exercice: concevez les endpoints et statuts pour « activer/désactiver » un utilisateur. Comparez `POST /users/42/disable` (action) vs `PATCH /users/42 {"active": false}` (état). Discutez idempotence et codes de réponse.

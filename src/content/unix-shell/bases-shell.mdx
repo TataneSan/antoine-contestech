@@ -1,0 +1,66 @@
+# Bases du shell
+
+import { StepRail } from '@/components/StepRail'
+import { ShellPipelineBuilder } from '@/components/ShellPipelineBuilder'
+
+Une commande a un nom, puis des arguments, et retourne un code de sortie (0 = succès). Après l’exécution, ce code est disponible dans la variable spéciale `$?`. On ne s’attarde pas à le vérifier à chaque ligne, mais il devient crucial dans des scripts.
+
+Avant de plonger, deux réflexes: la complétion par tabulation (gagne du temps, évite les fautes) et la recherche dans l’historique avec `Ctrl+R` (retapez moins, réutilisez plus).
+
+## Naviguer et lister
+
+`pwd` annonce le répertoire courant. `ls -lah` liste en affichant droits, propriétaire, taille lisible. Le “globbing” (`*.md`, `img_??.png`) permet de cibler un groupe de fichiers sans écrire leurs noms un par un.
+
+## Rediriger et chaîner
+
+Le shell manipule trois flux: entrée (stdin), sortie (stdout), erreurs (stderr). `>` redirige la sortie vers un fichier (en l’écrasant), `>>` ajoute à la fin, `<` lit depuis un fichier. Le pipe `|` relie la sortie d’une commande à l’entrée de la suivante.
+
+Exemple commenté:
+
+```bash
+# Compter les lignes d'un CSV sans l'ouvrir
+wc -l data.csv
+
+# Extraire la première colonne, supprimer l'en-tête, trier et compter les valeurs
+cut -d, -f1 data.csv | tail -n +2 | sort | uniq -c | sort -nr | head
+```
+
+On compose une intention claire plutôt que de chercher une “commande magique”.
+
+## Variables d’environnement utiles
+
+`PATH` indique où chercher les exécutables. `HOME` pointe sur votre dossier utilisateur. Pour définir une variable valable pour les programmes lancés ensuite, utilisez `export`:
+
+```bash
+export EDITOR=vim
+```
+
+Les scripts d’initialisation (`~/.bashrc`, `~/.zshrc`) servent à définir durablement vos alias et exports. Allez-y progressivement, commentez vos ajouts et évitez les modifications obscures copiées sur Internet.
+
+## Mise en pratique rapide
+
+Créez un dossier `atelier`, placez‑vous dedans, et écrivez en une ligne la commande qui crée 3 fichiers (`a.txt`, `b.txt`, `c.txt`) contenant chacun “bonjour”. Vérifiez avec `cat` et `ls -l`.
+
+Correction possible:
+
+```bash
+mkdir -p atelier && cd atelier && for f in a b c; do echo "bonjour" > "$f.txt"; done && ls -l && cat a.txt
+```
+
+Retenez l’idée de “chaîne d’actions lisible” plutôt que la syntaxe exacte du `for`.
+
+## Animation: pipeline de commandes
+
+<StepRail
+  steps={[
+    { title: 'Source', caption: 'Une commande produit un flux (stdout)' },
+    { title: 'Filtre', caption: 'Le pipe | envoie ce flux à la suivante' },
+    { title: 'Chaînage', caption: 'grep → cut → sort → uniq' },
+    { title: 'Destination', caption: 'Rediriger > vers un fichier ou autre' },
+  ]}
+  active={0}
+/>
+
+## Atelier interactif : composer un pipeline
+
+<ShellPipelineBuilder />

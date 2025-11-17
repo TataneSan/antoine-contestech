@@ -1,0 +1,264 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+import { StepRail } from '@/components/StepRail'
+
+# Programmation dynamique
+
+À quoi ça sert: résoudre efficacement des problèmes avec sous‑problèmes qui se recoupent et structure optimale. Comment: définir une récurrence, choisir top‑down (mémoïsation) ou bottom‑up (tabulation), et décider l’ordre de calcul.
+
+> Objectifs d’apprentissage
+>
+> - Reconnaître sous‑structures optimales et chevauchements.
+> - Choisir top‑down (mémoïsation) vs bottom‑up (tabulation) et l’ordre de calcul.
+> - Réduire l’espace (rolling arrays) et analyser la complexité temps/mémoire.
+
+## Animation: de la récurrence à l’implémentation
+
+<StepRail
+  steps={[
+    { title: 'Modéliser', caption: 'Définir l’état et la récurrence' },
+    { title: 'Top‑down', caption: 'Mémoïsation (cache) si espace d’état parcimonieux' },
+    { title: 'Bottom‑up', caption: 'Tabulation si ordre clair' },
+    { title: 'Espace', caption: 'Rolling arrays / reconstruction' },
+  ]}
+  active={0}
+/>
+
+## Concepts clés
+
+- **Sous-structures optimales** : La solution optimale d'un problème contient les solutions optimales de ses sous-problèmes.
+- **Chevauchement de sous-problèmes** : Le même sous-problème est résolu plusieurs fois. La programmation dynamique stocke les résultats pour éviter les recalculs.
+
+## Mémoïsation vs Tabulation
+
+- **Mémoïsation** : Top-down. On utilise la récursion et on stocke les résultats dans une table.
+- **Tabulation** : Bottom-up. On remplit un tableau de manière itérative.
+
+## Fibonacci (mémoïsation)
+
+<EditorPlayground
+  language="python"
+  initialCode={`from functools import lru_cache
+@lru_cache(None)
+def fib(n):
+    return n if n<2 else fib(n-1)+fib(n-2)
+print([fib(i) for i in range(12)])
+`}
+/>
+
+## Fibonacci (tabulation)
+
+```python
+def fib_tabulation(n):
+    if n < 2:
+        return n
+    dp = [0] * (n + 1)
+    dp[1] = 1
+    for i in range(2, n + 1):
+        dp[i] = dp[i - 1] + dp[i - 2]
+    return dp[n]
+
+print([fib_tabulation(i) for i in range(12)])
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`def fib_tabulation(n):
+    if n < 2:
+        return n
+    dp = [0] * (n + 1)
+    dp[1] = 1
+    for i in range(2, n + 1):
+        dp[i] = dp[i - 1] + dp[i - 2]
+    return dp[n]
+
+print([fib_tabulation(i) for i in range(12)])
+`}
+/>
+
+## Rendu de monnaie
+
+Problème : Trouver le nombre minimal de pièces pour rendre une certaine somme.
+
+```python
+def coin_change(coins, amount):
+    dp = [float('inf')] * (amount + 1)
+    dp[0] = 0
+    for coin in coins:
+        for x in range(coin, amount + 1):
+            dp[x] = min(dp[x], dp[x - coin] + 1)
+    return dp[amount] if dp[amount] != float('inf') else -1
+
+coins = [1, 3, 4]
+amount = 6
+print(coin_change(coins, amount))  # 2 (3 + 3)
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`def coin_change(coins, amount):
+    dp = [float('inf')] * (amount + 1)
+    dp[0] = 0
+    for coin in coins:
+        for x in range(coin, amount + 1):
+            dp[x] = min(dp[x], dp[x - coin] + 1)
+    return dp[amount] if dp[amount] != float('inf') else -1
+
+coins = [1, 3, 4]
+amount = 6
+print(coin_change(coins, amount))
+`}
+/>
+
+## Sac à dos 0/1 (tabulation)
+
+```python
+def knap(values, weights, W):
+    n = len(values)
+    dp = [[0]*(W+1) for _ in range(n+1)]
+    for i in range(1, n+1):
+        for w in range(W+1):
+            dp[i][w] = dp[i-1][w]
+            if weights[i-1] <= w:
+                dp[i][w] = max(dp[i][w], dp[i-1][w-weights[i-1]] + values[i-1])
+    return dp[n][W]
+
+values = [60, 100, 120]
+weights = [10, 20, 30]
+W = 50
+print(knap(values, weights, W))  # 220
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`def knap(values, weights, W):
+    n = len(values)
+    dp = [[0]*(W+1) for _ in range(n+1)]
+    for i in range(1, n+1):
+        for w in range(W+1):
+            dp[i][w] = dp[i-1][w]
+            if weights[i-1] <= w:
+                dp[i][w] = max(dp[i][w], dp[i-1][w-weights[i-1]] + values[i-1])
+    return dp[n][W]
+
+values = [60, 100, 120]
+weights = [10, 20, 30]
+W = 50
+print(knap(values, weights, W))
+`}
+/>
+
+## Exercices
+
+1. **Chaîne de multiplication de matrices** : Trouver le nombre minimal de multiplications scalaires nécessaires pour multiplier une chaîne de matrices.
+2. **Plus longue sous-séquence commune (LCS)** : Trouver la plus longue sous-séquence commune à deux chaînes.
+3. **Nombre de chemins dans une grille** : Trouver le nombre de chemins possibles dans une grille pour aller du coin supérieur gauche au coin inférieur droit.
+
+### Exercice : Plus longue sous-séquence commune (LCS)
+
+Implémentez l'algorithme de la plus longue sous-séquence commune (LCS) en utilisant la programmation dynamique.
+
+#### Instructions
+
+1. Créez une matrice `dp` de taille `(m+1) x (n+1)` où `m` et `n` sont les longueurs des deux chaînes.
+2. Initialisez la première ligne et la première colonne à 0.
+3. Pour chaque cellule `dp[i][j]`, si les caractères des deux chaînes sont égaux, `dp[i][j] = dp[i-1][j-1] + 1`. Sinon, `dp[i][j] = max(dp[i-1][j], dp[i][j-1])`.
+4. La valeur `dp[m][n]` contiendra la longueur de la LCS.
+
+#### Exemple de code
+
+```python
+def lcs(X, Y):
+    m = len(X)
+    n = len(Y)
+    # Création de la matrice DP
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+    
+    # Remplissage de la matrice
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if X[i - 1] == Y[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+    
+    # Reconstruction de la LCS
+    lcs_str = []
+    i, j = m, n
+    while i > 0 and j > 0:
+        if X[i - 1] == Y[j - 1]:
+            lcs_str.append(X[i - 1])
+            i -= 1
+            j -= 1
+        elif dp[i - 1][j] > dp[i][j - 1]:
+            i -= 1
+        else:
+            j -= 1
+    
+    return ''.join(reversed(lcs_str))
+
+# Exemple d'utilisation
+X = "AGGTAB"
+Y = "GXTXAYB"
+print("LCS:", lcs(X, Y))  # GTAB
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`def lcs(X, Y):
+    m = len(X)
+    n = len(Y)
+    # Création de la matrice DP
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+    
+    # Remplissage de la matrice
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if X[i - 1] == Y[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+    
+    # Reconstruction de la LCS
+    lcs_str = []
+    i, j = m, n
+    while i > 0 and j > 0:
+        if X[i - 1] == Y[j - 1]:
+            lcs_str.append(X[i - 1])
+            i -= 1
+            j -= 1
+        elif dp[i - 1][j] > dp[i][j - 1]:
+            i -= 1
+        else:
+            j -= 1
+    
+    return ''.join(reversed(lcs_str))
+
+# Exemple d'utilisation
+X = "AGGTAB"
+Y = "GXTXAYB"
+print("LCS:", lcs(X, Y))
+`}
+/>
+
+<Callout type="info" title="Complexité">
+- Fibonacci (mémoïsation/tabulation): O(n).
+- Rendu de monnaie: O(amount * nombre de pièces).
+- Sac à dos 0/1: O(n * W).
+- LCS: O(m * n).
+</Callout>
+
+## Pièges fréquents
+
+- Mauvais ordre de remplissage en tabulation (dépendances non satisfaites).
+- Mémoïsation sur espace d’état trop large sans prune → explosion.
+- Transition ambiguë → doubles comptages.
+
+## Mini‑quiz
+
+<Quiz
+  question="La mémoïsation consiste à:"
+  choices={["Recalculer systématiquement les sous‑problèmes", "Mémoriser les résultats des sous‑problèmes pour les réutiliser", "Changer l’ordre des sous‑problèmes"]}
+  answerIndex={1}
+  explanation="On stocke les résultats pour éviter les recalculs."
+/>

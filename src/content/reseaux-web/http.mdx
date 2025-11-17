@@ -1,0 +1,281 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+import { FlowBlocks } from '@/components/FlowBlocks'
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+import { HTTPCacheSimulator } from '@/components/HTTPCacheSimulator'
+
+# HTTP
+
+Verbes, statuts, en-têtes, cookies/sessions; HTTP/2 multiplexé et HTTP/3 QUIC (aperçu). Comprendre les sémantiques permet d’écrire des clients/serveurs robustes et performants.
+
+> Objectifs d’apprentissage
+>
+> - Choisir la bonne méthode (idempotence, sécurité sémantique) et codes de statut adaptés.
+> - Configurer cache et validation (Cache-Control, ETag) et comprendre Vary.
+> - Connaître les en-têtes de sécurité et la politique CORS côté navigateur.
+> - Distinguer HTTP/1.1 vs HTTP/2 (multiplexage) vs HTTP/3 (QUIC).
+
+## Méthodes et sémantiques
+
+Les méthodes expriment l’intention. GET et HEAD sont sûres: elles ne modifient pas l’état et peuvent être mises en cache. PUT et DELETE sont idempotentes: les rejouer ne change pas l’état final; POST ne l’est pas par défaut et convient aux créations ou aux actions non idempotentes. PUT remplace une ressource entière, alors que PATCH applique des modifications partielles; il faut documenter le format et la sémantique pour éviter les ambiguïtés.
+
+### Flow: sémantique des méthodes
+
+<CompactFlow
+  steps={[
+    { title: 'GET', caption: 'Lecture ; safe ; cacheable' },
+    { title: 'HEAD', caption: 'Métadonnées (sans corps)' },
+    { title: 'POST', caption: 'Non idempotent ; création/action' },
+    { title: 'PUT', caption: 'Idempotent ; remplace entièrement' },
+    { title: 'PATCH', caption: 'Modification partielle' },
+    { title: 'DELETE', caption: 'Idempotent ; suppression' },
+  ]}
+  color="emerald"
+/>
+
+<Callout type="info" title="Négociation de contenu">
+  <code>Accept</code> exprime les formats souhaités (ex.: <code>application/json</code>). <code>Accept-Language</code>/<code>Accept-Encoding</code> gèrent langue/encodage. Le serveur répond via <code>Content-Type</code> et <code>Content-Language</code>.
+</Callout>
+
+## Exemple de requête (curl)
+
+```bash
+curl -i https://example.com/
+```
+
+## Statuts
+
+Les familles de statuts structurent le dialogue: 2xx pour le succès, 3xx pour les redirections, 4xx pour les erreurs côté client et 5xx pour les erreurs côté serveur. Distinguer `401 Unauthorized` (authentification requise) et `403 Forbidden` (authentifié mais interdit) évite de brouiller les signaux côté client. Un `409 Conflict` raconte un conflit métier explicite; `422 Unprocessable Entity` décrit une demande bien formée mais invalide au regard du domaine.
+
+<Callout type="info" title="Redirections">
+  301/308 (permanentes) vs 302/303/307 (temporaires). 307/308 conservent la méthode; 303 bascule vers GET.
+</Callout>
+
+<Callout type="warning" title="Idempotence">
+  GET, PUT, DELETE sont idempotents; POST ne l’est pas.
+</Callout>
+
+<Callout type="info" title="Statuts fréquents">
+  200 OK, 201 Created, 204 No Content; 301/302/307/308 redirections; 400 Bad Request, 401/403 auth; 404; 409 Conflit; 422 Unprocessable Entity; 500/502/503/504.
+</Callout>
+
+## Animation: cycle requête → réponse
+
+<FlowBlocks
+  steps={[
+    { title: 'Connexion', caption: 'TLS/ALPN si HTTPS (HTTP/2/3)' },
+    { title: 'Requête', caption: 'Méthode, URL, en‑têtes, corps (CORS/credentials si permis)' },
+    { title: 'Réponse', caption: 'Statut, en‑têtes (Cache‑Control/ETag), corps' },
+    { title: 'Client', caption: 'Affichage, cache éventuel, suivi des redirections' },
+  ]}
+/>
+
+## Quiz
+
+<Quiz
+  question="Lequel est un header de sécurité côté navigateur ?"
+  choices={["X-Frame-Options", "Accept", "Content-Length"]}
+  answerIndex={0}
+  explanation="X-Frame-Options empêche l’embed (clickjacking). Accept/Content-Length sont plus génériques."
+/>
+
+## Caching web (pratique)
+
+### CDN stepper (MISS/REVALIDATE/HIT)
+
+<CDNCacheStepper />
+
+Le cache économise de la bande passante et du temps, mais il doit être explicite. `Cache-Control: max-age=3600, public` autorise la réutilisation pendant une heure; `no-store` interdit tout stockage pour les données sensibles. La validation conditionnelle repose sur `ETag`/`If-None-Match` ou `Last-Modified`/`If-Modified-Since` et permet de répondre `304 Not Modified`. Les variantes listées par `Vary` créent des clés de cache distinctes selon des en‑têtes (langue, encodage, autorisation).
+
+<Callout type="info" title="Heuristique navigateur">
+  Sans directives, les navigateurs peuvent appliquer des heuristiques (ex. revalidation). Soyez explicite pour les assets et l’API.
+</Callout>
+
+### Animation: décision de cache
+
+<StepRail
+  steps={[
+    { title: 'Autorisé ?', caption: '`Cache-Control: no-store` → jamais' },
+    { title: 'Fraîcheur', caption: 'max-age non expiré → HIT direct' },
+    { title: 'Validation', caption: 'If-None-Match/If-Modified-Since → 304' },
+    { title: 'Stockage', caption: 'Mettre à jour métadonnées du cache' },
+    { title: 'Vary', caption: 'Clé dépend d’headers listés' },
+  ]}
+  active={1}
+/>
+
+## Cookies, CORS et sécurité
+
+Les cookies de session portent des attributs de sécurité: `Secure` pour HTTPS, `HttpOnly` pour rester invisibles au JavaScript, `SameSite` pour réduire le CSRF. Le CORS autorise explicitement les origines à accéder aux réponses d’une API; il doit être restreint et cohérent avec l’usage des credentials. Les en‑têtes comme `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` et `Strict-Transport-Security` améliorent la posture globale.
+
+Le contrôle de concurrence côté HTTP se base sur les préconditions. `If-Match` avec un `ETag` empêche les mises à jour perdues: si l’étiquette ne correspond plus, la ressource a changé et le serveur renvoie `412 Precondition Failed`.
+
+<Callout type="info" title="Attributs de cookie">
+  <ul>
+    <li><code>Secure</code>: uniquement via HTTPS.</li>
+    <li><code>HttpOnly</code>: caché au JS (mitige XSS).</li>
+    <li><code>SameSite</code>: Strict/Lax réduit le CSRF; None seulement avec Secure.</li>
+    <li><code>Domain/Path</code>: restreindre la portée au minimum.</li>
+  </ul>
+</Callout>
+
+<Callout type="warning" title="HSTS">
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains` force HTTPS côté navigateur. À activer seulement quand tout le domaine est prêt.
+</Callout>
+
+<Callout type="info" title="CORS minimal">
+  Pour une API publique: `Access-Control-Allow-Origin: https://app.example` (pas `*` avec credentials), `Vary: Origin`, et limiter méthodes/headers exposés.
+</Callout>
+
+<Quiz
+  question="Quel attribut réduit les risques CSRF pour un cookie de session ?"
+  choices={["Domain=.example.com", "SameSite=Lax", "Path=/api"]}
+  answerIndex={1}
+  explanation="SameSite Lax/Strict empêche l’envoi cross‑site en navigation; combinez avec CSRF tokens quand nécessaire."
+/>
+
+## Lab: diagnostiquer le cache HTTP
+
+Objectif: observer un hit, une revalidation 304, puis un miss contrôlé.
+
+1) Première requête (MISS, création ETag):
+
+```bash
+curl -i https://api.example.com/data.json
+```
+
+2) Requête conditionnelle avec `If-None-Match` (304 attendu):
+
+```bash
+ETAG=$(curl -sI https://api.example.com/data.json | awk -F': ' '/^ETag/{print $2}')
+curl -i -H "If-None-Match: $ETAG" https://api.example.com/data.json
+```
+
+3) Simuler une nouvelle version (changer ressource côté serveur), puis constater 200 + nouvel ETag.
+
+### Animation: cycle MISS → VALIDATE → HIT
+
+<StepRail
+  steps={[
+    { title: 'MISS', caption: '200 + ETag/Cache-Control' },
+    { title: 'VALIDATE', caption: 'If-None-Match → 304 si inchangé' },
+    { title: 'HIT', caption: 'Rendu depuis cache (encore frais)' },
+  ]}
+  active={0}
+/>
+
+## Simulateur de cache (headers → résultat)
+
+<HTTPCacheSimulator />
+
+### Diagramme: MISS → VALIDATE → HIT (client, CDN, origine)
+
+<SequenceDiagram
+  lanes={["Client", "CDN", "Origine"]}
+  messages={[
+    { from: 'Client', to: 'CDN', label: 'GET /app.css', color: 'blue' },
+    { from: 'CDN', to: 'Origine', label: 'MISS → GET /app.css', color: 'emerald' },
+    { from: 'Origine', to: 'CDN', label: '200 + Cache-Control + ETag' },
+    { from: 'CDN', to: 'Client', label: '200 (HIT en cache ensuite)' },
+    { from: 'Client', to: 'CDN', label: 'GET If-None-Match: "etag"', color: 'violet' },
+    { from: 'CDN', to: 'Origine', label: 'Validation (si expiré ou pas autorisé en CDN)' },
+    { from: 'Origine', to: 'CDN', label: '304 Not Modified' },
+    { from: 'CDN', to: 'Client', label: '304 (ou 200 depuis cache frais)' },
+  ]}
+/>
+
+## Quiz éclair
+
+<Quiz
+  question="Quelle combinaison permet une revalidation efficace ?"
+  choices={["ETag côté serveur + If-None-Match côté client", "Cache-Control: no-store", "302 Found systématique"]}
+  answerIndex={0}
+  explanation="ETag/If-None-Match permet une revalidation conditionnelle et un 304 si inchangé."
+/>
+
+## HTTP/2 et HTTP/3 (détails)
+
+### Visualisation: priorités et multiplexage HTTP/2
+
+<HTTP2Streams />
+
+HTTP/2 multiplexe plusieurs requêtes sur une seule connexion, compresse les en‑têtes (HPACK) et propose des priorités; le « server push » a été déprécié côté navigateurs. HTTP/3 s’appuie sur QUIC (UDP), supprime le blocage de tête de ligne, prend en charge la migration de connexion lors d’un changement de réseau et permet un 0‑RTT qui doit être employé avec prudence pour éviter les replays.
+
+<Callout type="info" title="Coalescence de connexion">
+  Avec HTTP/2/3, des origines partageant un certificat compatible peuvent coalescer des requêtes sur une connexion, réduisant la latence (selon SNI/ALPN et politique du client).
+</Callout>
+
+### Diagramme: HTTP/2 multiplexage
+
+<SequenceDiagram
+  lanes={["Client", "Serveur"]}
+  messages={[
+    { type: "note", from: "Client", label: "1 connexion TLS (ALPN h2), plusieurs streams", noteSide: "left" },
+    { from: "Client", to: "Serveur", label: "GET /a.css", color: "blue" },
+    { from: "Client", to: "Serveur", label: "GET /b.js", color: "violet" },
+    { from: "Client", to: "Serveur", label: "GET /img.jpg" },
+    { from: "Serveur", to: "Client", label: "200 a.css" },
+    { from: "Serveur", to: "Client", label: "200 b.js" },
+    { from: "Serveur", to: "Client", label: "200 img.jpg" },
+  ]}
+  fragments={[
+    { type: "par", title: "Multiplexage sur 1 connexion", fromRow: 1, toRow: 6, lanes: ["Client", "Serveur"] },
+  ]}
+  progressive
+  showLegend
+/>
+
+## Snippets : en‑têtes de sécurité (Express)
+
+```ts
+// À placer tôt dans votre pipeline (ou utilisez helmet en production)
+app.use((req, res, next) => {
+  res.set({
+    // Force HTTPS côté navigateur (activer une fois tout prêt)
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    // Politique CSP minimale (adapter selon vos besoins; privilégier nonce/sha256)
+    'Content-Security-Policy': [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      // Exemple avec nonce pour scripts dynamiques: script-src 'self' 'nonce-<nonce>'
+    ].join('; '),
+    // Empêche l’inférence de type
+    'X-Content-Type-Options': 'nosniff',
+    // Contrôle la fuite du referer
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    // Restreint les API puissantes (adapter à votre app)
+    'Permissions-Policy': 'geolocation=(), camera=(), microphone=(), payment=()',
+  })
+  next()
+})
+```
+
+<Callout type="warning" title="CSP en pratique">
+  Évitez <code>'unsafe-inline'</code>. Utilisez des <em>nonces</em> ou des <em>hashes</em> pour les scripts/styles dynamiques, et préférez des ressources <code>self</code> ou des domaines strictement listés.
+</Callout>
+
+## HTTP/3 (QUIC) : handshake et migration de connexion
+
+<SequenceDiagram
+  lanes={["Client", "Serveur"]}
+  messages={[
+    { type: "note", from: "Client", label: "UDP + QUIC (TLS 1.3 intégré), pas de HoL blocking", noteSide: "left" },
+    { from: "Client", to: "Serveur", label: "Initial (ClientHello)", color: "blue" },
+    { from: "Serveur", to: "Client", label: "Handshake (ServerHello) → 1‑RTT", color: "emerald" },
+    { from: "Client", to: "Serveur", label: "GET /a.css (stream 1)" },
+    { from: "Client", to: "Serveur", label: "GET /b.js (stream 3)" },
+    { from: "Serveur", to: "Client", label: "200 a.css (stream 1)" },
+    { from: "Serveur", to: "Client", label: "200 b.js (stream 3)" },
+    { type: "note", from: "Client", label: "Changement réseau (Wi‑Fi → 4G) : migration de connexion (ID de connexion stable)", noteSide: "left" },
+  ]}
+  progressive
+  showLegend
+/>
+
+<Callout type="warning" title="0‑RTT et replays">
+  Le 0‑RTT réduit la latence mais permet des <em>replays</em>. N’autorisez jamais des opérations non idempotentes en 0‑RTT sans garde‑fous (clés d’idempotence, rejets).
+</Callout>

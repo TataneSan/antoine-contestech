@@ -1,0 +1,126 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Exceptions
+
+Les exceptions constituent le mécanisme privilégié en Python pour signaler proprement les situations anormales et garantir la libération correcte des ressources. Elles permettent de séparer la logique métier du traitement des erreurs, rendant le code plus lisible et plus robuste. Python offre une structure complète avec `try/except/else/finally`, des hiérarchies d'exceptions spécifiques, le chaînage d'exceptions, et des context managers pour automatiser le nettoyage des ressources.
+
+> Objectifs d'apprentissage
+>
+> - Utiliser correctement `try/except/else/finally` selon l'intention (gestion d'erreur vs nettoyage).
+> - Lever des exceptions précises et les chaîner avec `raise ... from e` pour préserver le contexte.
+> - Écrire des context managers avec `with` pour garantir la libération automatique de ressources.
+
+```python
+try:
+    1/0
+except ZeroDivisionError:
+    print('division par zéro !')
+finally:
+    print('Toujours exécuté')
+```
+
+<Callout type="info" title="Spécificité d'abord">
+  Interceptez des exceptions précises (ex: <code>ValueError</code>, <code>KeyError</code>) et laissez les autres remonter. Évitez <code>except Exception</code> sans re‑raise ciblé.
+</Callout>
+
+Lever des exceptions personnalisées permet de communiquer clairement les problèmes métier. Il est important de choisir un type d'exception approprié ou de créer ses propres classes d'exception pour distinguer les différentes catégories d'erreurs :
+
+```python
+def racine(n: float) -> float:
+    if n < 0:
+        raise ValueError('n doit être >= 0')
+    return n ** 0.5
+
+print(racine(9))
+```
+
+Le chaînage d'exceptions avec `raise ... from e` permet de préserver la trace complète de l'erreur d'origine tout en enveloppant l'exception dans un contexte métier plus significatif. Cette pratique facilite grandement le diagnostic des problèmes en production :
+
+```python
+class PaymentError(Exception):
+    pass
+
+def pay():
+    try:
+        1/0
+    except ZeroDivisionError as e:
+        raise PaymentError('échec paiement') from e
+
+try:
+    pay()
+except PaymentError as e:
+    print('Business error:', e.__cause__.__class__.__name__)
+```
+
+## Playground
+
+<EditorPlayground
+  language="python"
+  initialCode={`def div(a, b):\n    if b == 0:\n        raise ZeroDivisionError('b ne doit pas être 0')\n    return a/b\n\ntry:\n    print(div(10,0))\nexcept Exception as e:\n    print('Erreur:', type(e).__name__, e)\n`}
+/>
+
+## Exercices
+
+Ces exercices vous permettront de pratiquer la gestion robuste des exceptions :
+
+- Écrivez un parseur robuste qui lit des lignes au format `a;b;c`, ignore les lignes invalides et produit un rapport d'erreurs détaillé.
+- Implémentez un context manager `timer()` qui mesure la durée d'exécution d'un bloc de code utilisé avec `with`.
+
+## Pièges fréquents
+
+Plusieurs pièges classiques guettent les développeurs lors de la gestion des exceptions. Utiliser `except Exception:` de manière trop large peut masquer des bugs réels en interceptant des erreurs inattendues. Il est crucial de ne pas oublier le bloc `finally` (ou mieux, un context manager) pour garantir la libération des fichiers, verrous ou sockets, même en cas d'erreur. Enfin, utiliser `return` dans un bloc `finally` supprime l'exception en cours de propagation, ce qui peut masquer des problèmes graves.
+
+### Danger: `return` dans `finally`
+
+```python
+def f():
+    try:
+        1/0
+    finally:
+        return 'masque l\'exception'  # à éviter
+
+print(f())  # L'exception ZeroDivisionError est perdue !
+```
+
+Règle simple : ne jamais retourner une valeur depuis `finally`. Effectuez les nettoyages nécessaires, puis laissez l'exception remonter naturellement vers l'appelant.
+
+### Relancer proprement
+
+Lorsque vous interceptez une exception pour ajouter du contexte, utilisez le chaînage avec `from` pour préserver la trace complète de l'erreur d'origine :
+
+```python
+try:
+    ouvrir_fichier()
+except OSError as e:
+    # Ajouter du contexte sans perdre la trace d'origine
+    raise RuntimeError('échec ouverture fichier config') from e
+```
+
+## Nettoyages et context managers
+
+Les context managers, utilisés avec l'instruction `with`, garantissent automatiquement la fermeture ou la libération des ressources, même en cas d'exception. Cette approche est plus sûre et plus lisible que la gestion manuelle dans des blocs `finally` :
+
+```python
+from contextlib import contextmanager
+
+@contextmanager
+def timer():
+    import time
+    t0=time.perf_counter();
+    try:
+        yield
+    finally:
+        print(f"{(time.perf_counter()-t0)*1e3:.1f} ms")
+
+with timer():
+    sum(range(10_000))
+```
+
+## Quiz éclair
+
+<Quiz
+  question="Lequel garantit l'exécution même en cas d'exception ?"
+  choices={["else", "finally", "except"]}
+  answerIndex={1}
+  explanation="Le bloc finally s'exécute toujours, qu'il y ait exception ou non."
+/>

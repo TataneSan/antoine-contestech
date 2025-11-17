@@ -1,0 +1,158 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Fonctionnel
+
+À quoi ça sert: écrire des transformations claires et testables en limitant les effets de bord. Comment: fonctions pures, immutabilité, composition et usage mesuré de map/filter/reduce; comprendre le coût mémoire et les gains de lisibilité.
+
+> Objectifs d’apprentissage
+>
+> - Favoriser fonctions pures et immutabilité; réduire les effets de bord.
+> - Utiliser map/filter/reduce/comprehensions avec parcimonie et lisibilité.
+> - Appliquer la composition de fonctions et les closures pour structurer le code.
+
+## Exemple (map/filter/reduce en Python)
+
+<EditorPlayground
+  language="python"
+  initialCode={`from functools import reduce
+nums = [1,2,3,4]
+print(list(map(lambda x: x*x, nums)))
+print(list(filter(lambda x: x%2==0, nums)))
+print(reduce(lambda a,b: a+b, nums, 0))
+`}
+/>
+
+Purs vs impurs: viser des fonctions déterministes sans effets de bord, pour tester et composer.
+
+## Pièges fréquents
+
+- Abus de lambda/magie: préférer des fonctions nommées et claires.
+- Copier des structures immuables volumineuses à chaque étape: mesurer et amortir (persistence structurelle si dispo).
+- Mélanger styles: effets de bord (logs, I/O) dans du code supposé pur.
+
+## Mini‑quiz
+
+<Quiz
+  question="Une fonction « pure » signifie:"
+  choices={["Pas d’effets de bord et même entrée → même sortie", "Pas de boucles", "Utilise des lambdas"]}
+  answerIndex={0}
+  explanation="Pure = déterministe et sans effets de bord."
+/>
+
+## Exercice : Pipeline de traitement de données
+
+Implémentez une pipeline de traitement de données en utilisant des fonctions pures et la composition pour transformer une liste de dictionnaires représentant des utilisateurs.
+
+### Instructions
+
+1. Créez des fonctions pures pour chaque étape de transformation :
+   - `filter_adults(users)`: Filtrer les utilisateurs de 18 ans et plus.
+   - `normalize_names(users)`: Normaliser les noms (capitaliser la première lettre).
+   - `add_age_group(users)`: Ajouter un groupe d'âge ('young', 'adult', 'senior').
+   - `sort_by_name(users)`: Trier par nom.
+2. Implémentez une fonction `compose` pour composer plusieurs fonctions en une seule.
+3. Appliquez la pipeline à une liste d'utilisateurs.
+
+### Exemple de code
+
+```python
+def filter_adults(users):
+    return [user for user in users if user['age'] >= 18]
+
+def normalize_names(users):
+    return [{'name': user['name'].capitalize(), 'age': user['age']} for user in users]
+
+def add_age_group(users):
+    def get_age_group(age):
+        if age < 30:
+            return 'young'
+        elif age < 60:
+            return 'adult'
+        else:
+            return 'senior'
+    
+    return [{'name': user['name'], 'age': user['age'], 'group': get_age_group(user['age'])} for user in users]
+
+def sort_by_name(users):
+    return sorted(users, key=lambda user: user['name'])
+
+def compose(*functions):
+    def inner(arg):
+        for f in reversed(functions):
+            arg = f(arg)
+        return arg
+    return inner
+
+# Liste d'utilisateurs
+users = [
+    {'name': 'alice', 'age': 25},
+    {'name': 'bob', 'age': 17},
+    {'name': 'charlie', 'age': 35},
+    {'name': 'diana', 'age': 65}
+]
+
+# Création de la pipeline
+pipeline = compose(
+    sort_by_name,
+    add_age_group,
+    normalize_names,
+    filter_adults
+)
+
+# Application de la pipeline
+result = pipeline(users)
+for user in result:
+    print(user)
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`def filter_adults(users):
+    return [user for user in users if user['age'] >= 18]
+
+def normalize_names(users):
+    return [{'name': user['name'].capitalize(), 'age': user['age']} for user in users]
+
+def add_age_group(users):
+    def get_age_group(age):
+        if age < 30:
+            return 'young'
+        elif age < 60:
+            return 'adult'
+        else:
+            return 'senior'
+    
+    return [{'name': user['name'], 'age': user['age'], 'group': get_age_group(user['age'])} for user in users]
+
+def sort_by_name(users):
+    return sorted(users, key=lambda user: user['name'])
+
+def compose(*functions):
+    def inner(arg):
+        for f in reversed(functions):
+            arg = f(arg)
+        return arg
+    return inner
+
+# Liste d'utilisateurs
+users = [
+    {'name': 'alice', 'age': 25},
+    {'name': 'bob', 'age': 17},
+    {'name': 'charlie', 'age': 35},
+    {'name': 'diana', 'age': 65}
+]
+
+# Création de la pipeline
+pipeline = compose(
+    sort_by_name,
+    add_age_group,
+    normalize_names,
+    filter_adults
+)
+
+# Application de la pipeline
+result = pipeline(users)
+for user in result:
+    print(user)
+`}
+/>

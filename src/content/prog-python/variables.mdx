@@ -1,0 +1,173 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Details } from '@/components/Details'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+import { VariableScopeExplorer } from '@/components/VariableScopeExplorer'
+
+# Variables et types
+
+Les variables permettent de nommer des valeurs pour les réutiliser et les composer dans vos programmes. En Python, un nom de variable référence un objet qui contient à la fois une valeur et un type, plutôt qu'un emplacement mémoire fixe comme dans d'autres langages. Cette distinction a des conséquences importantes sur la mutabilité, la différence entre identité et égalité, et la portée des noms selon la règle LEGB.
+
+> Objectifs d'apprentissage
+>
+> - Comprendre que les noms référencent des objets (valeurs + types) plutôt que des emplacements mémoire fixes.
+> - Manipuler les types de base (nombres, chaînes, booléens) et effectuer des conversions simples entre eux.
+> - Expliquer la résolution des noms selon la règle LEGB et éviter les pièges courants liés aux portées.
+
+```python
+x = 3
+y = 2.5
+nom = "Ada"
+vrai = True
+print(x + y, nom.upper(), vrai)
+```
+
+Les noms de variables doivent être explicites et suivre la convention `snake_case` en Python. Il est important de comprendre que les affectations lient un nom à une valeur plutôt qu'à un emplacement mémoire : l'instruction `a = b` copie une référence vers l'objet, pas l'objet lui-même.
+
+## Identité vs égalité, mutabilité
+
+Python distingue l'égalité de valeurs et l'identité d'objets. L'opérateur `==` compare les valeurs de deux objets, tandis que l'opérateur `is` vérifie s'il s'agit du même objet en mémoire (même adresse logique).
+
+Les types se divisent en deux catégories : les types immuables comme `int`, `str` et `tuple` ne peuvent pas être modifiés une fois créés, et toute opération crée un nouvel objet. À l'inverse, les types mutables comme `list`, `dict` et `set` peuvent être modifiés en place, ce qui peut créer des effets de bord si plusieurs noms référencent le même objet.
+
+```python
+xs = [1,2]; ys = xs
+ys.append(3)
+print(xs)  # [1, 2, 3] (même objet)
+```
+
+## Portée des noms (LEGB)
+
+La résolution des noms en Python suit la règle LEGB : Local, Enclosing, Global, Builtins. Python cherche d'abord dans la portée locale (variables de la fonction courante), puis dans les portées englobantes (closures), ensuite dans la portée globale (module), et enfin dans les noms intégrés. Il est recommandé d'éviter les mots-clés `global` et `nonlocal` sauf dans des cas pédagogiques spécifiques, et de privilégier le retour de valeurs explicites.
+
+## Nombres et opérateurs
+
+Python propose des opérateurs arithmétiques standard pour manipuler les nombres : addition `+`, soustraction `-`, multiplication `*`, division `/`, division entière `//`, modulo `%`, et exponentiation `**`. Les opérateurs de comparaison incluent `==`, `!=`, `<`, `<=`, `>`, `>=`, tandis que les opérateurs logiques sont `and`, `or` et `not`.
+
+```python
+a, b = 7, 3
+print(a // b, a % b, a ** b)
+```
+
+## Chaînes de caractères
+
+Les chaînes de caractères peuvent être concaténées avec l'opérateur `+`, mais l'interpolation avec les f-strings (`f"{variable}"`) est généralement plus lisible et performante. Python offre de nombreuses méthodes utiles pour manipuler les chaînes : `.strip()` retire les espaces en début et fin, `.split()` découpe une chaîne en liste, et `.join()` assemble une liste en chaîne.
+
+```python
+prenom, age = 'Ada', 36
+msg = f"{prenom} a {age} ans"
+print(msg, msg.split())
+```
+
+## Playground
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Modifiez et exécutez
+nom = "Alice"
+age = 20
+pi = 3.14159
+print(f"{nom} a {age} ans; aire d'un disque r=2: {pi*2*2}")
+`}
+/>
+
+## Exercices
+
+Ces exercices vous permettront de pratiquer la manipulation des types de base et des conversions :
+
+- Écrivez un programme qui convertit un nombre de secondes en format `HH:MM:SS`.
+- Demandez un nom à l'utilisateur et affichez un message de bienvenue en majuscules.
+- Calculez l'IMC (Indice de Masse Corporelle) à partir d'un poids et d'une taille saisis, puis affichez la catégorie approximative.
+- Manipulez des dates et heures : calculez le nombre de jours entre deux dates données.
+
+### Solutions (exemples)
+
+<Details summary="Conversion secondes → HH:MM:SS">
+
+```python
+sec = 3671
+h = sec // 3600
+m = (sec % 3600) // 60
+s = sec % 60
+print(f"{h:02d}:{m:02d}:{s:02d}")
+```
+
+</Details>
+
+<Details summary="Manipulation de dates et heures">
+
+```python
+from datetime import datetime
+
+# Exemple : calculer le nombre de jours entre deux dates
+date1 = datetime(2023, 1, 1)
+date2 = datetime(2023, 12, 31)
+diff = date2 - date1
+print(f"Nombre de jours entre les deux dates: {diff.days}")
+```
+
+</Details>
+
+## À retenir
+
+<Callout type="info" title="Bonnes pratiques">
+  <ul>
+    <li>Nommer les variables clairement (snake_case).</li>
+    <li>Préférer l'interpolation (f-strings) aux concaténations.</li>
+    <li>Connaître les types de base et conversions simples.</li>
+  </ul>
+  </Callout>
+
+<Callout type="warning" title="Erreurs fréquentes">
+  <ul>
+    <li>Confondre <code>'2' + 2</code> (erreur de type) avec <code>2 + 2</code>.</li>
+    <li>Réutiliser un nom de fonction builtin (ex: <code>list</code>, <code>str</code>) comme variable.</li>
+    <li>Oublier que l'affectation crée/rebinde une référence (les listes sont mutables).</li>
+  </ul>
+</Callout>
+
+<Callout type="warning" title="Alias involontaires">
+  Copier une référence (ex: <code>ys = xs</code>) lie deux noms au même objet. Pour copier les données: <code>xs.copy()</code> (superficiel) ou <code>copy.deepcopy</code> si nécessaire.
+</Callout>
+
+## Quiz rapide
+
+<Quiz
+  question="Quelle expression retourne True ?"
+  choices={["'2' + 2 == 4", "'2' * 2 == '22'", "int('2'+'2') == 22"]}
+  answerIndex={1}
+  explanation="'2'*2 répète la chaîne, '22'. '2'+2 est invalide, et int('22') vaut 22 mais '2'+'2' est concaténation de chaînes."
+/> 
+
+<Quiz
+  question="Quelle f-string est valide ?"
+  choices={['f"x = {x}"', 'f"{nom} a {age} ans"', "f'{nom} a {age} ans'"]}
+  answerIndex={2}
+  explanation={'Les f-strings utilisent des guillemets simples/doubles normaux et des accolades: f\'...\'. Les deux premières options sont mal formées.'}
+/>
+
+## Animation: portée et résolution des noms (LEGB)
+
+<VariableScopeExplorer />
+
+<Details summary="Rappel visuel (LEGB)" open={false}>
+  <StepByStepAnimation>
+    <div data-title="Local" className="text-center space-y-2">
+      <div className="font-semibold">1. Local</div>
+      <div className="text-sm text-muted">Chercher d'abord dans la fonction courante (variables locales).</div>
+    </div>
+    <div data-title="Enclosing" className="text-center space-y-2">
+      <div className="font-semibold">2. Enclosing</div>
+      <div className="text-sm text-muted">Puis dans les fonctions englobantes (closures) si présentes.</div>
+    </div>
+    <div data-title="Global" className="text-center space-y-2">
+      <div className="font-semibold">3. Global</div>
+      <div className="text-sm text-muted">Ensuite dans le module courant (variables globales du module).</div>
+    </div>
+    <div data-title="Builtins" className="text-center space-y-2">
+      <div className="font-semibold">4. Builtins</div>
+      <div className="text-sm text-muted">Enfin dans les fonctions/constantes intégrées (`len`, `print`, etc.).</div>
+    </div>
+  </StepByStepAnimation>
+</Details>

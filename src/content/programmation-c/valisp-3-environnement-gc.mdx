@@ -1,0 +1,58 @@
+# Vaλisp 3 : Environnement lexical et ramasse-miettes
+
+Vaλisp sait désormais représenter ses valeurs. Pour évaluer un programme Lisp, il faut aussi mémoriser les variables et pouvoir recycler la mémoire. Ce chapitre introduit la chaîne des environnements et implémente un garbage collector mark‑sweep.
+
+## 1. Chaîne d’environnements
+
+Un environnement est une liste de cadres. Chaque cadre associe des symboles à des valeurs et pointe vers son parent. Manipuler cette structure réintroduit un modèle que vous connaissez déjà : une liste chaînée.
+
+```c
+typedef struct Binding {
+    TaggedValue symbol;
+    TaggedValue value;
+    struct Binding *next;
+} Binding;
+
+typedef struct Env {
+    Binding *bindings;
+    struct Env *parent;
+} Env;
+```
+
+`env_lookup` parcourt la chaîne ; `env_define` insère un nouveau binding en tête du cadre courant ; `env_set` remonte la chaîne jusqu’à trouver le symbole. Nous écrivons aussi `env_push`/`env_pop` pour préserver l’environnement courant pendant l’évaluation.
+
+## 2. Garbarge collector mark-sweep
+
+L’arène que nous utilisions jusqu’ici ne recyclait pas la mémoire. Nous ajoutons un bit `mark` à chaque cellule et implémentons un GC en deux phases :
+
+1. _Marquage_ : partir des racines (environnement global, pile d’évaluation) et marquer récursivement toutes les valeurs atteignables.
+2. _Balayage_ : parcourir l’arène et remettre en liste libre les cellules non marquées.
+
+```c
+void gc_mark_value(TaggedValue v) {
+    if ((v & TAG_MASK) != TAG_PTR) return;
+    Value *cell = (Value *)(v & ~TAG_MASK);
+    if (cell->mark) return;
+    cell->mark = 1;
+    switch (cell->kind) {
+        case VAL_CONS:
+            gc_mark_value(cell->as.cons.car);
+            gc_mark_value(cell->as.cons.cdr);
+            break;
+        case VAL_SYMBOL:
+        case VAL_NUMBER:
+        case VAL_NIL:
+            break;
+    }
+}
+```
+
+Pendant le balayage, les cellules non marquées sont remises dans une liste libre que l’allocateur réutilise. Nous déclenchons le GC lorsque l’arène est remplie à 80 % ou après un certain nombre d’allocations.
+
+## 3. Atelier
+
+1. Ajoutez un compteur de pression mémoire et déclenchez un GC dès que l’arène dépasse un seuil configurable.
+2. Étendez l’ensemble des racines pour intégrer la pile d’évaluation et les registres temporaires utilisés par l’interpréteur.
+3. Ajoutez un mode trace qui affiche les statistiques du GC (`cells markées`, `temps de marquage`, `temps de balayage`) lorsque l’option `--gc-stats` est fournie.
+
+À l’issue de ce chapitre, Vaλisp peut tourner indéfiniment sans fuiter de mémoire et chaque variable trouve naturellement sa valeur via la chaîne des environnements. La prochaine étape consistera à lire une expression Lisp et à construire nos structures directement depuis le texte d’entrée.

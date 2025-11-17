@@ -1,0 +1,225 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# AST (arbre syntaxique abstrait)
+
+À quoi ça sert: représenter l’intention du programme sans bruit syntaxique pour faciliter analyses et transformations. Comment: nœuds typés (littéral, binaire, appel, assignation), positions source pour diagnostics, et transformations (optimisations/désucreurs).
+
+> Objectifs d’apprentissage
+>
+> - Modéliser un AST minimal et stable pour le langage cible.
+> - Conserver les positions source pour diagnostics.
+> - Distinguer AST vs IR (intermediate representation) pour optimisations/codegen.
+
+## Exemple d’AST et évaluation
+
+<EditorPlayground
+  language="python"
+  initialCode={`# AST pour 2*(3+4)-5\nast = ('-', ('*', ('num',2), ('+', ('num',3), ('num',4))), ('num',5))\n\n# évaluation récursive\ndef eval_ast(node):\n  if node[0]=='num': return node[1]\n  op, a, b = node\n  va, vb = eval_ast(a), eval_ast(b)\n  return { '+': va+vb, '-': va-vb, '*': va*vb, '/': va//vb }[op]\n\nprint(eval_ast(ast))\n`}
+/>
+
+<Callout type="info" title="AST vs CST">
+  Le CST reflète fidèlement la grammaire (tous les tokens), l’AST omet les détails syntaxiques superflus pour faciliter l’analyse/transformations.
+</Callout>
+
+## Mini‑quiz
+
+<Quiz
+  question="Où stocker l’indentation/parenthèses ?"
+  choices={["Toujours dans l’AST", "Souvent dans le CST seulement", "Jamais nécessaire"]}
+  answerIndex={1}
+  explanation="Ces détails syntaxiques résident généralement dans le CST, pas l’AST."
+/>
+
+## Exercice : Extension de l'évaluateur AST pour les variables
+
+Étendez l'évaluateur AST pour gérer les variables et les affectations.
+
+### Instructions
+
+1. Modifiez la fonction `eval_ast` pour accepter un environnement (dictionnaire) des variables.
+2. Ajoutez le traitement des nœuds de type `var` (variables) et `assign` (affectations).
+3. Implémentez une fonction `eval_program` qui évalue un programme complet avec des instructions.
+
+### Exemple de code
+
+```python
+# AST étendu avec variables et affectations
+# Exemple: x = 5; y = x * 2; y + 3
+program_ast = ('program', [
+    ('assign', 'x', ('num', 5)),
+    ('assign', 'y', ('*', ('var', 'x'), ('num', 2))),
+    ('expr', ('+', ('var', 'y'), ('num', 3)))
+])
+
+def eval_ast(node, env={}):
+    if node[0] == 'num':
+        return node[1]
+    elif node[0] == 'var':
+        if node[1] in env:
+            return env[node[1]]
+        else:
+            raise NameError(f"Variable '{node[1]}' non définie")
+    elif node[0] == 'assign':
+        # Affectation: ('assign', var_name, expr)
+        _, var_name, expr = node
+        value = eval_ast(expr, env)
+        env[var_name] = value
+        return value
+    elif node[0] == 'expr':
+        # Expression seule: ('expr', expr)
+        _, expr = node
+        return eval_ast(expr, env)
+    elif node[0] == 'program':
+        # Programme: ('program', [statements])
+        _, statements = node
+        result = None
+        for stmt in statements:
+            result = eval_ast(stmt, env)
+        return result
+    else:
+        # Opérateurs binaires
+        op, a, b = node
+        va = eval_ast(a, env)
+        vb = eval_ast(b, env)
+        return {
+            '+': va + vb,
+            '-': va - vb,
+            '*': va * vb,
+            '/': va // vb if vb != 0 else raise_zero_division(),
+            '%': va % vb,
+            '==': int(va == vb),
+            '!=': int(va != vb),
+            '<': int(va < vb),
+            '>': int(va > vb),
+            '<=': int(va <= vb),
+            '>=': int(va >= vb)
+        }[op]
+
+def raise_zero_division():
+    raise ZeroDivisionError("Division par zéro")
+
+# Exemple d'utilisation
+env = {}  # Environnement des variables
+result = eval_ast(program_ast, env)
+print("Résultat:", result)
+print("Variables:", env)
+
+# Autres exemples
+examples = [
+    # x = 10; x * 2
+    ('program', [
+        ('assign', 'x', ('num', 10)),
+        ('expr', ('*', ('var', 'x'), ('num', 2)))
+    ]),
+    
+    # a = 5; b = 3; a + b * 2
+    ('program', [
+        ('assign', 'a', ('num', 5)),
+        ('assign', 'b', ('num', 3)),
+        ('expr', ('+', ('var', 'a'), ('*', ('var', 'b'), ('num', 2))))
+    ])
+]
+
+for i, ast in enumerate(examples):
+    print(f"
+Exemple {i+1}:")
+    env = {}
+    try:
+        result = eval_ast(ast, env)
+        print(f"  Résultat: {result}")
+        print(f"  Variables: {env}")
+    except Exception as e:
+        print(f"  Erreur: {e}")
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`# AST étendu avec variables et affectations
+# Exemple: x = 5; y = x * 2; y + 3
+program_ast = ('program', [
+    ('assign', 'x', ('num', 5)),
+    ('assign', 'y', ('*', ('var', 'x'), ('num', 2))),
+    ('expr', ('+', ('var', 'y'), ('num', 3)))
+])
+
+def eval_ast(node, env={}):
+    if node[0] == 'num':
+        return node[1]
+    elif node[0] == 'var':
+        if node[1] in env:
+            return env[node[1]]
+        else:
+            raise NameError(f"Variable '{node[1]}' non définie")
+    elif node[0] == 'assign':
+        # Affectation: ('assign', var_name, expr)
+        _, var_name, expr = node
+        value = eval_ast(expr, env)
+        env[var_name] = value
+        return value
+    elif node[0] == 'expr':
+        # Expression seule: ('expr', expr)
+        _, expr = node
+        return eval_ast(expr, env)
+    elif node[0] == 'program':
+        # Programme: ('program', [statements])
+        _, statements = node
+        result = None
+        for stmt in statements:
+            result = eval_ast(stmt, env)
+        return result
+    else:
+        # Opérateurs binaires
+        op, a, b = node
+        va = eval_ast(a, env)
+        vb = eval_ast(b, env)
+        return {
+            '+': va + vb,
+            '-': va - vb,
+            '*': va * vb,
+            '/': va // vb if vb != 0 else raise_zero_division(),
+            '%': va % vb,
+            '==': int(va == vb),
+            '!=': int(va != vb),
+            '<': int(va < vb),
+            '>': int(va > vb),
+            '<=': int(va <= vb),
+            '>=': int(va >= vb)
+        }[op]
+
+def raise_zero_division():
+    raise ZeroDivisionError("Division par zéro")
+
+# Exemple d'utilisation
+env = {}  # Environnement des variables
+result = eval_ast(program_ast, env)
+print("Résultat:", result)
+print("Variables:", env)
+
+# Autres exemples
+examples = [
+    # x = 10; x * 2
+    ('program', [
+        ('assign', 'x', ('num', 10)),
+        ('expr', ('*', ('var', 'x'), ('num', 2)))
+    ]),
+    
+    # a = 5; b = 3; a + b * 2
+    ('program', [
+        ('assign', 'a', ('num', 5)),
+        ('assign', 'b', ('num', 3)),
+        ('expr', ('+', ('var', 'a'), ('*', ('var', 'b'), ('num', 2))))
+    ])
+]
+
+for i, ast in enumerate(examples):
+    print(f"
+Exemple {i+1}:")
+    env = {}
+    try:
+        result = eval_ast(ast, env)
+        print(f"  Résultat: {result}")
+        print(f"  Variables: {env}")
+    except Exception as e:
+        print(f"  Erreur: {e}")
+`}
+/>

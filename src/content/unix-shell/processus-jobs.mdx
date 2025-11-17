@@ -1,0 +1,62 @@
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Processus et jobs
+
+Un processus est un programme en cours d’exécution. Il possède un identifiant (PID), des descripteurs de fichiers, de la mémoire et un état. Le shell peut lancer des processus au premier plan (le terminal “attend”) ou en arrière‑plan (le terminal rend la main). Ajoutez `&` pour démarrer en arrière‑plan.
+
+Exemple:
+
+```bash
+# Lance un serveur HTTP simple au second plan
+python -m http.server 8000 &
+jobs         # liste des jobs en arrière-plan
+fg %1        # ramène le job 1 au premier plan
+```
+
+Les signaux permettent de communiquer avec un processus. `TERM` demande un arrêt propre, `KILL` force l’arrêt immédiatement (irréversible), `HUP` signifie souvent “recharge ta configuration”. Préférez toujours `TERM` et donnez au programme une chance de nettoyer:
+
+```bash
+pidof python | xargs kill -TERM   # arrêt gracieux
+```
+
+Pour observer la vie du système, utilisez `top`/`htop`, `ps aux | grep nom`, ou `lsof -i :8000` pour voir qui écoute un port.
+
+Sur les distributions modernes, `systemd` gère des services pérennes et des timers (planification simple). Les journaux se consultent avec `journalctl -u mon-service`.
+
+Enfin, ajuster la priorité (nice) peut aider à laisser de la place aux tâches interactives:
+
+```bash
+nice -n 10 longue_tache    # priorité plus basse
+```
+
+Astuce: concevez vos scripts pour qu’ils tolèrent d’être relancés (idempotence) et qu’ils gèrent proprement `TERM` (cleanup via `trap`). Pour détacher durablement un processus d’un terminal, utilisez `nohup cmd &` ou, mieux, une unité systemd dédiée plutôt que de « daemoniser » à la main. Quand vous devez fermer le shell mais garder le job, `disown` évite l’envoi de SIGHUP.
+
+## Animation: contrôle des jobs
+
+<StepRail
+  steps={[
+    { title: 'Avant‑plan', caption: 'Commande en cours (occupe le TTY)' },
+    { title: 'Ctrl+Z (STOP)', caption: 'Processus suspendu → job' },
+    { title: 'bg %n', caption: 'Reprendre en arrière‑plan' },
+    { title: 'fg %n', caption: 'Ramener au premier plan' },
+    { title: 'kill', caption: 'TERM (gracieux) ou KILL (forcé)' },
+  ]}
+  active={1}
+/>
+
+## Diagramme: signaux et TTY
+
+<SequenceDiagram
+  lanes={["TTY", "Shell", "Processus", "Noyau"]}
+  messages={[
+    { from: 'TTY', to: 'Shell', label: 'Ctrl+C (SIGINT)', color: 'blue' },
+    { from: 'Shell', to: 'Processus', label: 'Transmet SIGINT' },
+    { from: 'Processus', to: 'Noyau', label: 'Exit code' },
+    { from: 'TTY', to: 'Shell', label: 'Ctrl+Z (SIGTSTP)', color: 'emerald' },
+    { from: 'Shell', to: 'Processus', label: 'SIGTSTP (suspend)' },
+    { from: 'Shell', to: 'Processus', label: 'bg → SIGCONT' },
+  ]}
+/>
+
+Mini‑exercice: lancez une commande longue (ex: `sleep 1000`), suspendez‑la (Ctrl+Z), reprenez‑la en `bg`, listez avec `jobs`, ramenez‑la en `fg`, puis terminez‑la proprement avec `kill -TERM %1`. Notez les différences de codes de sortie.

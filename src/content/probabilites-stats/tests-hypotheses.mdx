@@ -1,0 +1,33 @@
+import { StepRail } from '@/components/StepRail'
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { HypothesisPowerExplorer } from '@/components/HypothesisPowerExplorer'
+
+# Tests d’hypothèses
+
+Un test oppose une hypothèse nulle H0 à une alternative H1, choisit une statistique de test, et fixe une règle de rejet contrôlant le risque de première espèce. La puissance est la probabilité de rejeter H0 quand H1 est vraie; elle dépend de la taille d’échantillon, de la variabilité et de la taille d’effet. Concevoir une étude, c’est calibrer ces ingrédients plutôt que d’espérer une p‑value miraculeuse.
+
+Les tests t comparent des moyennes sous des hypothèses de normalité; les tests du chi‑deux comparent des distributions catégorielles; l’ANOVA généralise la comparaison de moyennes à plusieurs groupes. On préfère des méthodes robustes si les conditions sont fragiles. La décision finale s’exprime en termes de risque, de taille d’effet et de pertinence pratique, pas seulement en « significatif » ou « non significatif ».
+
+## Animation: démarche d’un test
+
+<StepRail
+  steps={[
+    { title: 'Formuler', caption: 'H0/H1 et métrique pertinente' },
+    { title: 'Choisir T', caption: 'Statistique de test (t, χ², ...)' },
+    { title: 'Calculer', caption: 'T observé et p‑value ou seuil' },
+    { title: 'Décider', caption: 'Rejeter/Non rejeter à α' },
+    { title: 'Rapporter', caption: 'Effet + IC + p; contexte' },
+  ]}
+  active={0}
+/>
+
+## Explorer : puissance et risque β
+
+<HypothesisPowerExplorer />
+
+## Playground: proportion — test binomial (p‑value)
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Test unilatéral H0: p=0.5 vs H1: p>0.5 (pile/face)\n# Observation: 62 faces sur 100 lancers\nimport math\n\nn=100; k=62; p0=0.5\n# p-value (droite) = sum_{i=k..n} C(n,i) p0^i (1-p0)^(n-i)\n\ndef logC(n,k):\n    from math import lgamma\n    return lgamma(n+1)-lgamma(k+1)-lgamma(n-k+1)\n\ndef p_value_right(n,k,p0):\n    s=0.0\n    for i in range(k, n+1):\n        s += math.exp(logC(n,i) + i*math.log(p0) + (n-i)*math.log(1-p0))\n    return s\n\npv = p_value_right(n,k,p0)\nprint('p-value (droite):', round(pv,4))\n# IC approximatif 95% pour p (Wald)\nphat=k/n\nse = math.sqrt(phat*(1-phat)/n)\nprint('IC95% ~ [', round(phat-1.96*se,3), ',', round(phat+1.96*se,3), ']')\n`}
+/>

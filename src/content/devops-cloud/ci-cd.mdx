@@ -1,0 +1,63 @@
+# CI/CD
+
+L’intégration continue valide chaque changement par des builds et des tests reproductibles. La livraison continue rend chaque artefact déployable à tout moment; le déploiement continu automatise l’atterrissage en production derrière des garde‑fous. On privilégie un tronc unique, des petites PR et des pipelines rapides qui donnent un signal clair.
+
+Un bon pipeline cache les secrets, produit des artefacts versionnés et publie des rapports de qualité. Il sépare build et déploiement, mais garde une trace de bout en bout: quel commit tourne où, avec quels paramètres et quelles ressources. Les stratégies de déploiement progressif, comme le canary et le blue/green, réduisent le risque en exposant graduellement le trafic et en facilitant le retour arrière.
+
+## Animation: étapes d’un pipeline sain
+
+import { FlowBlocks } from '@/components/FlowBlocks'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+import { DeploymentStrategyTimeline } from '@/components/DeploymentStrategyTimeline'
+
+<FlowBlocks
+  color="emerald"
+  steps={[
+    { title: 'Build', caption: 'Install, compile, produire un artefact immuable' },
+    { title: 'Test', caption: 'Unitaires, intégration, lint, sécurité' },
+    { title: 'Publier', caption: 'Pousser l’artefact (registry, stockage)' },
+    { title: 'Déployer', caption: 'Staging → canary → prod' },
+    { title: 'Observer', caption: 'Logs, métriques, alertes, traces' },
+  ]}
+/>
+
+<SequenceDiagram
+  lanes={["Dev", "CI", "Registry", "CD", "Prod"]}
+  messages={[
+    { from: 'Dev', to: 'CI', label: 'Push/PR → pipeline', color: 'blue' },
+    { from: 'CI', to: 'Registry', label: 'Publier artefacts (image, zip)', color: 'emerald' },
+    { from: 'CD', to: 'Registry', label: 'Tirer artefact versionné' },
+    { from: 'CD', to: 'Prod', label: 'Déployer (canary/blue-green)' },
+    { from: 'Prod', to: 'CI', label: 'Remonter métriques/rapports', color: 'violet' },
+  ]}
+/>
+
+<Callout type="warning" title="Séparer build et déploiement">
+  Construisez une seule fois et déployez le même artefact partout. Évitez les builds différents par environnement: vous gagneriez des bugs non reproductibles.
+
+</Callout>
+
+## Animation: stratégies de déploiement
+
+<DeploymentStrategyTimeline />
+
+## Exemple: pipeline GitHub Actions minimal
+
+```yaml
+name: ci
+on:
+  push: { branches: [ main ] }
+  pull_request:
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm ci
+      - run: npm test -- --reporter=junit --reporter-options output=reports/junit.xml
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: web-dist, path: dist/ }
+```

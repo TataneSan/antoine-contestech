@@ -1,0 +1,32 @@
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Infrastructure as Code
+
+Décrire l’infrastructure comme du code permet de revoir, tester et reproduire des environnements. Les outils déclaratifs comparent l’état désiré à l’état réel et appliquent un plan de changement. On factorise par modules, on gère l’état avec soin et on évite les modifications hors bande qui créent du drift. Un linter et des tests de conformité détectent les écarts tôt.
+
+La discipline IaC inclut la revue de code, des environnements éphémères pour valider les plans, et une gouvernance des secrets et accès qui laisse des traces vérifiables. L’objectif n’est pas la sophistication de l’outillage, mais la prévisibilité des changements et la capacité à revenir en arrière proprement.
+
+## Animation: planifier puis appliquer
+
+<StepRail
+  steps={[
+    { title: 'Déclarer', caption: 'État désiré → code' },
+    { title: 'Plan', caption: 'Comparer à l’état réel' },
+    { title: 'Revue', caption: 'PR et garde‑fous' },
+    { title: 'Apply', caption: 'Appliquer de manière idempotente' },
+    { title: 'Drift', caption: 'Détecter et corriger les écarts' },
+  ]}
+  active={0}
+/>
+
+<SequenceDiagram
+  lanes={["Dev", "CI", "Cloud"]}
+  messages={[
+    { from: 'Dev', to: 'CI', label: 'PR IaC', color: 'blue' },
+    { from: 'CI', to: 'Cloud', label: 'Plan (read‑only creds)' },
+    { from: 'CI', to: 'Dev', label: 'Diff lisible (à relire)' },
+    { from: 'Dev', to: 'CI', label: 'Merge approuvée' },
+    { from: 'CI', to: 'Cloud', label: 'Apply (change set) ; audit' },
+  ]}
+/>

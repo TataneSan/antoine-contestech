@@ -1,0 +1,162 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { StackAnimation } from '@/components/StackAnimation'
+import { Details } from '@/components/Details'
+
+# Fonctions
+
+Les fonctions constituent un pilier fondamental de la programmation structurée. Elles permettent d'isoler une logique réutilisable et testable, de réduire la duplication de code et de documenter clairement le contrat entre entrées et sorties. Une fonction bien conçue encapsule un comportement spécifique et communique son intention à travers son nom, ses paramètres, sa valeur de retour, ses annotations de type et sa documentation.
+
+> Objectifs d'apprentissage
+>
+> - Déclarer des fonctions claires avec des noms explicites, des docstrings informatives et des annotations de type.
+> - Maîtriser les différents types de paramètres : positionnels, nommés, avec valeurs par défaut, et variadiques (`*args`, `**kwargs`).
+> - Comprendre la liaison des noms lors du passage d'arguments et éviter les pièges liés aux valeurs par défaut mutables.
+
+```python
+def area(w: float, h: float) -> float:
+    """Retourne l'aire d'un rectangle."""
+    return w * h
+
+print(area(3, 4))
+```
+
+Les arguments nommés et les valeurs par défaut rendent les fonctions plus flexibles et expressives. Une valeur par défaut permet d'omettre certains arguments lors de l'appel, tout en gardant la possibilité de les spécifier explicitement quand nécessaire :
+
+```python
+def power(x, exp=2):
+    return x ** exp
+
+print(power(3), power(2, exp=3))
+```
+
+Python offre une grande flexibilité dans la définition des paramètres. Les paramètres peuvent être positionnels, nommés, ou réservés aux mots-clés uniquement (après l'astérisque `*`). Les paramètres variadiques `*args` et `**kwargs` permettent respectivement d'accepter un nombre variable d'arguments positionnels et nommés :
+
+```python
+def normalize(values: list[float], *, eps: float = 1e-9) -> list[float]:
+    m, M = min(values), max(values)
+    span = max(eps, M - m)
+    return [(v - m) / span for v in values]
+
+def summarize(title: str, *points: str, **meta):
+    print(f"# {title}")
+    for p in points:
+        print("-", p)
+    if meta:
+        print("(meta)", meta)
+
+summarize("Plan", "a", "b", owner="alice")
+```
+
+<Details summary="Paramètres keyword‑only">
+  Les paramètres après `*` doivent être nommés à l'appel. Cela rend l'API plus explicite et robuste aux erreurs d'ordre des arguments.
+</Details>
+
+Il est généralement préférable de privilégier le passage explicite de paramètres plutôt que l'utilisation de variables globales. Cette approche rend les fonctions plus prévisibles, plus faciles à tester et moins sujettes aux effets de bord inattendus.
+
+## Récursion
+
+La récursion est une technique où une fonction s'appelle elle-même pour résoudre un problème en le décomposant en sous-problèmes plus simples. C'est une approche élégante pour de nombreux algorithmes, notamment ceux qui manipulent des structures récursives comme les arbres ou qui suivent une définition mathématique récursive :
+
+```python
+def fact(n: int) -> int:
+    return 1 if n <= 1 else n * fact(n-1)
+
+print(fact(5))
+```
+
+### Visualiser la pile d'appels
+
+<StackAnimation initialValue={["main"]} />
+
+## Playground
+
+<EditorPlayground
+  language="python"
+  initialCode={`def is_prime(n: int) -> bool:\n    if n < 2: return False\n    i = 2\n    while i*i <= n:\n        if n % i == 0: return False\n        i += 1\n    return True\n\nprint([x for x in range(2, 50) if is_prime(x)])\n`}
+/>
+
+## Exercices
+
+Ces exercices vous permettront de pratiquer la conception et l'implémentation de fonctions :
+
+- Implémentez la fonction `pgcd(a, b)` qui calcule le plus grand commun diviseur de deux nombres en utilisant l'algorithme d'Euclide.
+- Écrivez une version de `fib(n)` avec mémoïsation utilisant un dictionnaire pour éviter les calculs redondants.
+- Créez une fonction qui normalise une liste de nombres pour les ramener dans l'intervalle [0, 1].
+- Implémentez un décorateur pour mesurer le temps d'exécution d'une fonction.
+
+Une bonne pratique consiste à commencer par écrire des tests avec des exemples d'entrées et de sorties attendues. Une fonction bien conçue prend ses données en paramètres plutôt que de lire un état global, et retourne le résultat plutôt que de l'imprimer directement, ce qui la rend plus réutilisable et testable.
+
+### Solutions (exemples)
+
+<Details summary="Décorateur pour mesurer le temps d'exécution">
+
+```python
+import time
+from functools import wraps
+
+def mesure_temps(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        debut = time.time()
+        resultat = func(*args, **kwargs)
+        fin = time.time()
+        print(f"{func.__name__} a pris {fin - debut:.4f} secondes")
+        return resultat
+    return wrapper
+
+# Exemple d'utilisation
+@mesure_temps
+def fonction_lente():
+    time.sleep(1)
+    return "Terminé"
+
+print(fonction_lente())
+```
+
+</Details>
+
+## Pièges fréquents
+
+Un piège classique en Python concerne l'utilisation de valeurs par défaut mutables. Lorsqu'une valeur par défaut est mutable (comme une liste ou un dictionnaire), elle est créée une seule fois lors de la définition de la fonction, et non à chaque appel. Cela peut mener à des comportements surprenants où la même instance est partagée entre tous les appels :
+
+```python
+def append_bad(item, bucket=[]):  # Anti‑pattern
+    bucket.append(item)
+    return bucket
+
+print(append_bad(1))
+print(append_bad(2))  # Surprise: partage le même bucket !
+
+def append_ok(item, bucket=None):
+    if bucket is None:
+        bucket = []
+    bucket.append(item)
+    return bucket
+```
+
+Les annotations de type et les docstrings rendent votre code plus maintenable et auto-documenté. Les annotations aident les outils d'analyse statique à détecter des erreurs potentielles, tandis que les docstrings servent de documentation intégrée au code :
+
+```python
+def area(w: float, h: float) -> float:
+    """Retourne l'aire d'un rectangle.
+
+    Args:
+        w: largeur (>= 0)
+        h: hauteur (>= 0)
+    Returns:
+        Aire (w*h).
+    """
+    return w * h
+```
+
+<Details summary="Passage d'arguments en Python">
+  Python lie des noms à des objets; pour les mutables (list, dict), les mutations sont visibles à l'appelant si l'objet est partagé. Pour éviter les effets de bord, préférer la copie (ex: <code>values.copy()</code>) ou un style immuable.
+</Details>
+
+<Callout type="warning" title="Alias involontaires">
+  Faire <code>b = a</code> ne copie pas une liste, cela crée un deuxième nom pour le même objet. Utilisez <code>a.copy()</code> ou <code>list(a)</code> si vous avez besoin d'une copie superficielle.
+</Callout>
+
+<Callout type="info" title="Docstrings et exemples">
+  Une docstring courte avec un exemple d'usage (<em>doctest</em>) sert de documentation et de test rapide.
+</Callout>

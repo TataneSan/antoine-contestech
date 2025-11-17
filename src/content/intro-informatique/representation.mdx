@@ -1,0 +1,94 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { BaseConversionVisualizer } from '@/components/BaseConversionVisualizer'
+
+# Représentation de l’information
+
+À quoi ça sert: manipuler correctement des données au plus bas niveau (texte, nombres, médias) pour éviter les bugs (encodage, dépassements) et raisonner sur les formats. Comment: bits/octet, bases (binaire/hex), encodages (UTF‑8), et formats compressés.
+
+## Binaire et hexadécimal
+
+```text
+Décimal 13 = Binaire 1101 = Hex 0x0D
+```
+
+## Conversion de base (divisions euclidiennes)
+
+La conversion décimal → base B se fait par divisions euclidiennes en cascade: on divise n par B, on empile les restes, puis on lit les restes de bas en haut.
+
+<BaseConversionVisualizer />
+
+## Encodage texte (UTF-8)
+
+<EditorPlayground
+  language="python"
+  initialCode={`s = 'é'
+b = s.encode('utf-8')
+print('bytes:', list(b))
+print('hex  :', b.hex())
+print('roundtrip:', b.decode('utf-8'))
+`}
+/>
+
+### Erreur typique: découper des bytes en plein caractère
+
+```python
+s = 'été'                # 3 caractères
+b = s.encode('utf-8')    # 5 octets
+print(list(b))
+# Tronquer au mauvais endroit casse l'encodage
+try:
+    print((b[:3]).decode('utf-8'))
+except UnicodeDecodeError as e:
+    print('Décodage invalide:', e)
+```
+
+<Callout type="warning" title="Longueur de chaîne vs octets">
+  <code>len(s)</code> compte les caractères; <code>len(s.encode('utf-8'))</code> compte les octets. En fichiers binaires, raisonnez en octets; pour l’affichage, raisonnez en caractères.
+</Callout>
+
+## Comprendre l’addition binaire
+
+L’addition binaire suit les mêmes règles que l’addition décimale, mais chaque colonne ne contient que 0 ou 1. On additionne les bits du poids faible vers le poids fort : 1 + 1 donne 0 avec une retenue de 1, 1 + 0 reste 1, et ainsi de suite.
+
+```text
+   retenue : 1 1 0
+   a      : 1 0 1 1
+   b      : 0 1 1 0
+-------------------
+ résultat : 1 0 0 1
+```
+
+La retenue finale indique s’il y a débordement. Sur 8 bits, `255 + 1` produit `0000 0000` avec une retenue de 1 : la somme réelle vaut 256 mais, limitée à 8 bits, elle « reboucle » à 0.
+
+<Callout type="warning" title="Débordement (8 bits)">
+  En arithmétique binaire à 8 bits non signés, <code>255 + 1</code> retourne à <code>0</code> (modulo 256). C’est un <em>overflow</em> : la retenue de poids fort est perdue si on reste sur 8 bits.
+</Callout>
+
+## Quiz éclair
+
+<Quiz
+  question="Combien d’octets sont nécessaires pour encoder 🙂 (U+1F642) en UTF‑8 ?"
+  choices={["1", "2", "3", "4"]}
+  answerIndex={3}
+  explanation="U+1F642 est dans le plan multilingue supplémentaire (au‑delà de U+07FF) et s’encode sur 4 octets en UTF‑8."
+/>
+
+<Quiz
+  question="Laquelle provoque un débordement en entier non signé 8 bits ?"
+  choices={[
+    "127 + 1",
+    "200 + 30",
+    "255 + 1",
+    "0 + 0"
+  ]}
+  answerIndex={2}
+  explanation="Sur 8 bits non signés, la valeur max est 255. 255+1 → 0 (wrap‑around), c’est l’overflow classique."
+/>
+
+## Images (idée)
+
+Une image n’est qu’une matrice de pixels (ex.: RGBA). Les formats (PNG/JPEG) ajoutent compression et métadonnées.
+ 
+<Callout type="warning" title="Pièges courants">
+  Caractères multi‑octets (UTF‑8) vs longueur d’une chaîne; conversions implicites locales; endianness pour l’IO binaire.
+</Callout>

@@ -1,0 +1,30 @@
+# Workflow d’équipe et revues
+
+Un workflow simple et robuste pour une petite équipe tient en quelques règles:
+
+1) Tout passe par une branche et une PR. 2) Chaque PR reste petite et ciblée. 3) Les tests tournent automatiquement. 4) On fusionne quand c’est vert et relu.
+
+## Ouvrir une PR utile
+
+Donnez un titre clair, expliquez le problème et la solution, joignez des captures si UI, signalez les impacts (sécurité, perf, migrations). Proposez des axes de relecture: “regardez surtout la logique dans X, le reste est du plumbing”.
+
+## Checks automatiques
+
+Même sans infra lourde, exécuter des tests unitaires et un lint sur la PR évite de briser la branche principale. Commencez minimal, étoffez ensuite (types, formatage, tests e2e).
+
+## Animation: du commit à la mise en prod
+
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+<SequenceDiagram
+  lanes={["Dev", "Repo", "CI", "Review", "CD"]}
+  messages={[
+    { from: 'Dev', to: 'Repo', label: 'Push feature/x', color: 'blue' },
+    { from: 'Repo', to: 'CI', label: 'PR ouverte → pipeline', color: 'emerald' },
+    { from: 'CI', to: 'Review', label: 'Statut vert/rouge + rapports' },
+    { from: 'Review', to: 'Repo', label: 'Merge (squash/rebase)' },
+    { from: 'Repo', to: 'CD', label: 'Tag/release → déploiement' },
+  ]}
+/>
+
+Mini‑exercice: rédigez la description d’une PR qui corrige un bug de pagination (éléments dupliqués). Indiquez le problème, la cause racine, la solution, les impacts éventuels et comment tester en local.

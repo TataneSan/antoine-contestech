@@ -1,0 +1,169 @@
+import { DijkstraVisualizer } from '@/components/DijkstraVisualizer'
+
+# Algorithmes gloutons
+
+À quoi ça sert: obtenir rapidement une solution (souvent optimale) par choix local myope. Comment: prouver l’optimalité via un argument d’échange ou matroïde; sinon, savoir quand l’heuristique peut être sous‑optimale.
+
+## Principe
+
+Un algorithme glouton suit une heuristique simple : à chaque étape, il fait le choix qui semble le meilleur sur le moment, sans reconsidérer les décisions passées. Cette approche "myope" peut être très efficace pour certains problèmes.
+
+## Caractéristiques
+
+- **Choix glouton** : À chaque étape, l'algorithme fait un choix qui semble optimal localement
+- **Sous-structure optimale** : Une solution optimale au problème contient des solutions optimales aux sous-problèmes
+- **Pas de retour en arrière** : Une fois qu'un choix est fait, il n'est jamais révisé
+
+## Exemple classique : Rendu de monnaie
+
+Un problème classique résolu par un algorithme glouton est le rendu de monnaie : trouver le nombre minimal de pièces pour rendre une certaine somme.
+
+```python
+def rendre_monnaie_glouton(montant, pieces):
+    """
+    Rendre la monnaie avec un algorithme glouton
+    pieces doit être trié par ordre décroissant
+    """
+    resultat = []
+    for piece in pieces:
+        while montant >= piece:
+            resultat.append(piece)
+            montant -= piece
+    return resultat
+
+# Exemple
+pieces = [100, 50, 20, 10, 5, 2, 1]  # en centimes
+montant = 287  # 2.87 euros
+print(f"Montant à rendre : {montant} centimes")
+rendu = rendre_monnaie_glouton(montant, pieces)
+print(f"Pièces rendues : {rendu}")
+print(f"Nombre total de pièces : {len(rendu)}")
+```
+
+## Algorithme de Dijkstra
+
+L'algorithme de Dijkstra est un algorithme glouton utilisé pour trouver les chemins les plus courts dans un graphe pondéré avec des poids positifs.
+
+### Animation interactive
+
+Voici une animation qui illustre le fonctionnement de l'algorithme de Dijkstra :
+
+<DijkstraVisualizer />
+
+### Implémentation en Python
+
+```python
+import heapq
+
+def dijkstra(graphe, depart):
+    """
+    Algorithme de Dijkstra pour trouver les chemins les plus courts
+    depuis un nœud de départ vers tous les autres nœuds
+    """
+    # Initialisation des distances
+    distances = {noeud: float('infinity') for noeud in graphe}
+    distances[depart] = 0
+    
+    # File de priorité pour les nœuds à visiter
+    file_priorite = [(0, depart)]
+    chemins = {noeud: [] for noeud in graphe}
+    chemins[depart] = [depart]
+    
+    while file_priorite:
+        distance_courante, noeud_courant = heapq.heappop(file_priorite)
+        
+        # Si nous avons déjà trouvé un chemin plus court, passer
+        if distance_courante > distances[noeud_courant]:
+            continue
+            
+        # Explorer les voisins
+        for voisin, poids in graphe[noeud_courant].items():
+            distance = distance_courante + poids
+            
+            # Si nous trouvons un chemin plus court vers le voisin
+            if distance < distances[voisin]:
+                distances[voisin] = distance
+                chemins[voisin] = chemins[noeud_courant] + [voisin]
+                heapq.heappush(file_priorite, (distance, voisin))
+    
+    return distances, chemins
+
+# Exemple d'utilisation
+graphe = {
+    'A': {'B': 4, 'D': 5, 'E': 3},
+    'B': {'C': 2, 'F': 3},
+    'C': {'F': 4},
+    'D': {'F': 6},
+    'E': {'B': 2},
+    'F': {}
+}
+
+distances, chemins = dijkstra(graphe, 'A')
+print("Distances depuis A:", distances)
+print("Chemins depuis A:", chemins)
+```
+
+## Problèmes où les algorithmes gloutons fonctionnent bien
+
+1. **Arbre couvrant minimal (Kruskal, Prim)**
+2. **Planification d'intervalles**
+3. **Problème du sac à dos fractionnel**
+4. **Codage de Huffman**
+5. **Sélection d'activités**
+
+## Limitations
+
+Les algorithmes gloutons ne garantissent pas toujours une solution optimale. Par exemple, pour le sac à dos 0/1, un tri par ratio valeur/poids peut rater l’optimum. Cherchez un argument d’échange/matroïde ou une borne d’approximation.
+
+## Exercice : Planification d'intervalles
+
+Implémentez un algorithme glouton pour résoudre le problème de planification d'intervalles : sélectionner le maximum d'intervalles qui ne se chevauchent pas.
+
+### Instructions
+
+1. Triez les intervalles par date de fin croissante
+2. Sélectionnez le premier intervalle
+3. Pour chaque intervalle suivant, s'il ne chevauche pas le dernier intervalle sélectionné, sélectionnez-le
+
+### Exemple de code
+
+```python
+def planification_intervalles(intervalles):
+    """
+    Planification d'intervalles avec un algorithme glouton
+    intervalles : liste de tuples (début, fin)
+    """
+    # Trier par date de fin croissante
+    intervalles_tries = sorted(intervalles, key=lambda x: x[1])
+    
+    selection = []
+    derniere_fin = 0
+    
+    for debut, fin in intervalles_tries:
+        # Si l'intervalle ne chevauche pas le dernier sélectionné
+        if debut >= derniere_fin:
+            selection.append((debut, fin))
+            derniere_fin = fin
+    
+    return selection
+
+# Exemple d'utilisation
+intervalles = [
+    (1, 4), (3, 5), (0, 6), (5, 7), 
+    (3, 9), (5, 9), (6, 10), (8, 11),
+    (8, 12), (2, 14), (12, 16)
+]
+
+resultat = planification_intervalles(intervalles)
+print("Intervalles sélectionnés:", resultat)
+print("Nombre d'intervalles:", len(resultat))
+```
+
+## Complexité
+
+La complexité des algorithmes gloutons dépend du problème spécifique, mais ils sont généralement efficaces :
+- Rendu de monnaie : O(n) où n est le nombre de pièces
+- Dijkstra : O((V + E) log V) où V est le nombre de sommets et E le nombre d'arêtes
+- Planification d'intervalles : O(n log n) pour le tri
+
+Les algorithmes gloutons sont précieux pour leur simplicité et leur efficacité, en particulier lorsqu'ils fournissent des solutions optimales ou proches de l'optimalité.

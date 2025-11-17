@@ -1,0 +1,81 @@
+import { StepRail } from '@/components/StepRail'
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Séries temporelles
+
+Les données séquentielles demandent des précautions particulières. On découpe l’entraînement et le test dans l’ordre du temps pour éviter les fuites. Les transformations respectent la causalité: on calcule les agrégats et moyennes mobiles uniquement avec le passé disponible.
+
+La stationnarité simplifie la modélisation; à défaut, on différencie ou on utilise des méthodes qui tolèrent les tendances. Les métriques reflètent les coûts métier: MAPE pour les pourcentages, quantile loss pour les prévisions de capacité. Les modèles vont des régressions avec features calendaires aux approches séquentielles plus riches.
+
+## Pas‑à‑pas: éviter la fuite de futur
+
+<StepRail
+  steps={[
+    { title: 'Split temporel', caption: 'Train avant, test après' },
+    { title: 'Features', caption: 'Exogènes, lags, moyennes mobiles' },
+    { title: 'Rolling', caption: 'Recalibrer/évaluer en fenêtre glissante' },
+    { title: 'Métriques', caption: 'MAPE/Quantile loss adaptées' },
+  ]}
+  active={0}
+/>
+
+## Playground: base naïve et lags sans fuite
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Série synthétique avec tendance + bruit ; prévision one‑step ahead
+import random, math
+random.seed(0)
+
+N=200
+ts=[0]*N
+for t in range(N):
+    trend=0.1*t
+    season=5*math.sin(2*math.pi*t/24)
+    noise=random.gauss(0,1)
+    ts[t]=trend+season+noise
+
+# Split temporel 70/30
+cut=int(0.7*N)
+train=ts[:cut]
+test=ts[cut:]
+
+def mape(y, yhat):
+    eps=1e-8
+    return sum(abs((a-b)/(a+eps)) for a,b in zip(y,yhat))/len(y)
+
+# Baseline: persistance (y_hat(t)=y(t-1))
+pred=[]
+for i in range(len(test)):
+    src = train[-1] if i==0 else test[i-1]
+    pred.append(src)
+print('MAPE baseline=', round(mape(test, pred),3))
+
+# Modèle linéaire simple sur 2 retards (sans bibliothèques):
+# y_t ≈ a*y_{t-1} + b*y_{t-2} + c ; on ajuste en rolling sans fuite
+def fit_ab(train_y):
+    # moindres carrés sur une fenêtre
+    X=[]; Y=[]
+    for i in range(2, len(train_y)):
+        X.append([train_y[i-1], train_y[i-2], 1.0])
+        Y.append(train_y[i])
+    # résoudre (X^T X) beta = X^T Y
+    import numpy as np
+    XtX = np.dot(np.transpose(X), X)
+    XtY = np.dot(np.transpose(X), Y)
+    beta = np.linalg.solve(XtX, XtY)
+    return beta  # a,b,c
+
+roll_pred=[]
+hist=train[:]
+for i in range(len(test)):
+    a,b,c = fit_ab(hist)
+    # prédire t=hist_len avec y_{t-1}=hist[-1], y_{t-2}=hist[-2]
+    yhat = a*hist[-1] + b*hist[-2] + c
+    roll_pred.append(float(yhat))
+    # puis on révèle la vraie valeur et on l'ajoute à l'historique
+    hist.append(test[i])
+
+print('MAPE lags(2) rolling=', round(mape(test, roll_pred),3))
+`}
+/>

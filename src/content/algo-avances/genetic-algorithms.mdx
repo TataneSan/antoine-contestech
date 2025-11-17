@@ -1,0 +1,250 @@
+import { GeneticAlgorithmVisualizer } from '@/components/GeneticAlgorithmVisualizer'
+
+# Algorithmes génétiques
+
+À quoi ça sert: explorer de grands espaces de solutions quand une heuristique dédiée manque. Comment: représenter une solution (génome), définir une fitness, appliquer sélection/croisement/mutation, et itérer jusqu’à convergence en préservant de la diversité.
+
+## Principe
+
+Les algorithmes génétiques simulent le processus de sélection naturelle :
+1. **Population** : Ensemble de solutions candidates
+2. **Sélection** : Choix des meilleures solutions pour la reproduction
+3. **Croisement** : Combinaison de solutions pour créer de nouvelles solutions
+4. **Mutation** : Introduction de variations aléatoires
+5. **Évaluation** : Mesure de la qualité des solutions
+
+## Animation interactive
+
+Voici une animation qui illustre le fonctionnement d'un algorithme génétique :
+
+<GeneticAlgorithmVisualizer />
+
+## Concepts fondamentaux
+
+### Chromosome et gènes
+
+Un **chromosome** représente une solution candidate au problème. Il est composé de **gènes** qui codent les différentes caractéristiques de la solution.
+
+### Fonction de fitness
+
+La **fonction de fitness** évalue la qualité d'une solution. Plus la fitness est élevée, meilleure est la solution.
+
+### Opérateurs génétiques
+
+1. **Sélection** : Choisir les individus les plus aptes pour la reproduction
+2. **Croisement** : Combiner deux individus pour créer un descendant
+3. **Mutation** : Modifier aléatoirement certains gènes
+
+## Implémentation en Python
+
+```python
+import random
+import string
+
+class Individual:
+    def __init__(self, genes=None, target=None):
+        if genes:
+            self.genes = genes
+        else:
+            # Créer un individu aléatoire
+            self.genes = [random.choice(string.ascii_uppercase + ' ') 
+                         for _ in range(len(target))]
+        self.fitness = self.calculate_fitness(target)
+    
+    def calculate_fitness(self, target):
+        \"\"\"Calculer la fitness en comparant avec la cible\"\"\"
+        score = 0
+        for i in range(len(target)):
+            if self.genes[i] == target[i]:
+                score += 1
+        return score / len(target)
+    
+    def crossover(self, other):
+        \"\"\"Croisement avec un autre individu\"\"\"
+        crossover_point = random.randint(0, len(self.genes) - 1)
+        child_genes = self.genes[:crossover_point] + other.genes[crossover_point:]
+        return Individual(genes=child_genes)
+    
+    def mutate(self, mutation_rate, target):
+        \"\"\"Mutation des gènes\"\"\"
+        for i in range(len(self.genes)):
+            if random.random() < mutation_rate:
+                self.genes[i] = random.choice(string.ascii_uppercase + ' ')
+        self.fitness = self.calculate_fitness(target)
+
+def genetic_algorithm(target, population_size=100, mutation_rate=0.01, generations=1000):
+    \"\"\"Algorithme génétique pour trouver une chaîne de caractères\"\"\"
+    
+    # Initialiser la population
+    population = [Individual(target=target) for _ in range(population_size)]
+    
+    for generation in range(generations):
+        # Trier la population par fitness (descendante)
+        population.sort(key=lambda x: x.fitness, reverse=True)
+        
+        # Vérifier si on a trouvé la solution
+        if population[0].fitness == 1.0:
+            print(f\"Solution trouvée à la génération {generation}!\")
+            return population[0]
+        
+        # Afficher le meilleur individu de temps en temps
+        if generation % 100 == 0:
+            best = population[0]
+            print(f\"Génération {generation}: {''.join(best.genes)} (fitness: {best.fitness:.3f})\")
+        
+        # Créer une nouvelle population
+        new_population = []
+        
+        # Élitisme : garder le meilleur individu
+        new_population.append(Individual(genes=population[0].genes, target=target))
+        
+        # Générer le reste de la population
+        while len(new_population) < population_size:
+            # Sélection par tournoi
+            parent1 = tournament_selection(population, 5)
+            parent2 = tournament_selection(population, 5)
+            
+            # Croisement
+            child = parent1.crossover(parent2)
+            
+            # Mutation
+            child.mutate(mutation_rate, target)
+            
+            new_population.append(child)
+        
+        population = new_population
+    
+    # Retourner le meilleur individu trouvé
+    population.sort(key=lambda x: x.fitness, reverse=True)
+    return population[0]
+
+def tournament_selection(population, tournament_size):
+    \"\"\"Sélection par tournoi\"\"\"
+    tournament = random.sample(population, tournament_size)
+    return max(tournament, key=lambda x: x.fitness)
+
+# Exemple d'utilisation
+target = \"HELLO WORLD\"
+print(f\"Cible: {target}\")
+
+best_solution = genetic_algorithm(target, population_size=50, mutation_rate=0.01, generations=1000)
+print(f\"\\nMeilleure solution trouvée: {''.join(best_solution.genes)}\")
+print(f\"Fitness: {best_solution.fitness:.3f}\")
+```
+
+## Exercice : Optimisation d'une fonction mathématique
+
+Implémentez un algorithme génétique pour trouver le maximum d'une fonction mathématique.
+
+### Instructions
+
+1. Représentez les solutions comme des nombres binaires
+2. Implémentez des opérateurs génétiques adaptés
+3. Optimisez la fonction f(x) = x² sur l'intervalle [0, 31]
+
+### Exemple de code
+
+```python
+import random
+
+class IndividualReal:
+    def __init__(self, genes=None, length=5):
+        if genes:
+            self.genes = genes
+        else:
+            # Créer un individu aléatoire (5 bits pour représenter 0-31)
+            self.genes = [random.randint(0, 1) for _ in range(length)]
+        self.value = self.binary_to_decimal()
+        self.fitness = self.value ** 2  # f(x) = x²
+    
+    def binary_to_decimal(self):
+        \"\"\"Convertir les gènes binaires en valeur décimale\"\"\"
+        return sum(bit * (2 ** (len(self.genes) - 1 - i)) 
+                  for i, bit in enumerate(self.genes))
+    
+    def crossover(self, other):
+        \"\"\"Croisement à un point\"\"\"
+        crossover_point = random.randint(1, len(self.genes) - 1)
+        child_genes = self.genes[:crossover_point] + other.genes[crossover_point:]
+        return IndividualReal(genes=child_genes)
+    
+    def mutate(self, mutation_rate):
+        \"\"\"Mutation bit à bit\"\"\"
+        for i in range(len(self.genes)):
+            if random.random() < mutation_rate:
+                self.genes[i] = 1 - self.genes[i]  # Inverser le bit
+        self.value = self.binary_to_decimal()
+        self.fitness = self.value ** 2
+
+def genetic_algorithm_real(population_size=20, mutation_rate=0.01, generations=50):
+    \"\"\"Algorithme génétique pour maximiser f(x) = x²\"\"\"
+    
+    # Initialiser la population
+    population = [IndividualReal() for _ in range(population_size)]
+    
+    for generation in range(generations):
+        # Trier par fitness
+        population.sort(key=lambda x: x.fitness, reverse=True)
+        
+        # Afficher le meilleur
+        best = population[0]
+        print(f\"Génération {generation}: x={best.value}, f(x)={best.fitness}\")
+        
+        # Vérifier si on a trouvé le maximum (x=31, f(x)=961)
+        if best.value == 31:
+            print(\"Maximum trouvé!\")
+            return best
+        
+        # Nouvelle population avec élitisme
+        new_population = [IndividualReal(genes=best.genes)]  # Garder le meilleur
+        
+        # Générer le reste
+        while len(new_population) < population_size:
+            parent1 = tournament_selection(population, 3)
+            parent2 = tournament_selection(population, 3)
+            child = parent1.crossover(parent2)
+            child.mutate(mutation_rate)
+            new_population.append(child)
+        
+        population = new_population
+    
+    # Retourner le meilleur trouvé
+    population.sort(key=lambda x: x.fitness, reverse=True)
+    return population[0]
+
+# Exemple d'utilisation
+print(\"Optimisation de f(x) = x² sur [0, 31]\")
+best = genetic_algorithm_real(population_size=20, mutation_rate=0.01, generations=50)
+print(f\"\\nMeilleure solution: x={best.value}, f(x)={best.fitness}\")
+```
+
+## Applications
+
+1. **Optimisation** : Résoudre des problèmes complexes d'optimisation
+2. **Planification** : Ordonnancement, allocation de ressources
+3. **Réseaux de neurones** : Optimisation de l'architecture et des hyperparamètres
+4. **Robotique** : Génération de comportements
+5. **Finance** : Portefeuille optimal, algorithmes de trading
+6. **Bioinformatique** : Alignement de séquences, prédiction de structure protéique
+
+Les algorithmes génétiques sont particulièrement utiles quand :
+- L'espace de recherche est grand et complexe
+- La fonction objectif est non différentiable ou bruitée
+- Il n'existe pas de méthode analytique connue
+- On peut évaluer la qualité des solutions même si on ne peut pas les comparer directement
+
+## Paramètres importants
+
+1. **Taille de la population** : 
+   - Trop petite → convergence prématurée
+   - Trop grande → coût computationnel élevé
+
+2. **Taux de mutation** :
+   - Trop faible → manque de diversité
+   - Trop élevé → recherche aléatoire
+
+3. **Pression de sélection** :
+   - Trop forte → perte de diversité
+   - Trop faible → convergence lente
+
+Les algorithmes génétiques représentent une approche puissante et flexible pour résoudre une grande variété de problèmes d'optimisation."

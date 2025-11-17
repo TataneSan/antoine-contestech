@@ -1,0 +1,73 @@
+import { Callout } from '@/components/Callout'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+import { InstrumentationLabAnimation } from '@/components/InstrumentationLabAnimation'
+
+# Instrumentation et bonnes pratiques
+
+Construire un montage fiable exige des mesures rigoureuses, une alimentation propre et des gestes de sécurité. L’instrumentation est l’extension de vos yeux et de vos mains.
+
+## Banc de mesure
+
+<SequenceDiagram
+  lanes={["Alimentation", "Carte", "Oscilloscope", "Data logger"]}
+  messages={[
+    { from: 'Alimentation', to: 'Carte', label: 'Fournit tension limitée + courant max', color: 'blue' },
+    { from: 'Carte', to: 'Oscilloscope', label: 'Signal / bruit mesuré (sonde x10)' },
+    { from: 'Oscilloscope', to: 'Data logger', label: 'Capture + annotations', color: 'emerald' },
+    { from: 'Data logger', to: 'Carte', label: 'Rapport d’essai / seuils', color: 'violet' }
+  ]}
+  showLegend={false}
+/>
+
+<InstrumentationLabAnimation />
+
+Les modules (alimentation, carte en test, oscilloscope, logger) se synchronisent dynamiquement : sélectionnez un scénario pour suivre la progression, observer les signaux capturés et vérifier que la procédure est documentée. C’est un bon complément au schéma statique du banc, surtout pour retenir les bonnes pratiques (limites de courant, couplage des sondes, traçabilité).
+
+Un banc typique comprend :
+
+- Une alimentation de laboratoire (multi-voies, limitation de courant).
+- Un multimètre précis (calibré) pour les mesures DC.
+- Un oscilloscope (2 ou 4 voies, bande passante adaptée au signal).
+- Un générateur de signaux et un analyseur logique pour les bus numériques.
+
+<Callout type="info" title="Organisation du banc">
+  Rangez les câbles par catégories (alimentation, mesure, signal). Étiquetez les faisceaux. Utilisez des cordons banane banane pour l’alimentation, BNC pour les signaux RF, crocos ou clips pour les points de test.
+</Callout>
+
+## Procédure de mesure sécurisée
+
+<StepByStepAnimation
+  steps={[
+    'Préparer et vérifier les instruments',
+    'Mettre sous tension progressivement',
+    'Observer, consigner, corriger',
+  ]}
+>
+  <div>
+    Avant de brancher quoi que ce soit, réglage des limites (courant max, tension max) et vérification des sondes (x1/x10). Déchargez les condensateurs du montage précédent.
+  </div>
+  <div>
+    Allumez l’alimentation sans charge pour vérifier les valeurs, puis connectez le circuit. Montez la tension doucement tout en surveillant le courant absorbé. Toute dérive brusque doit conduire à couper l’alimentation.
+  </div>
+  <div>
+    Mesurez les points clés, consignez les valeurs (journal de labo) et comparez au modèle attendu. Si un écart apparaît, suspendez le test, analysez (mesure croisée, thermique) avant de modifier le montage.
+  </div>
+</StepByStepAnimation>
+
+## Alimentation et découplage
+
+Chaque circuit doit avoir son réseau de découplage : condensateurs de 100 nF au plus près des broches d’alimentation, condensateurs électrolytiques pour stabiliser les basses fréquences, et parfois ferrites pour bloquer le bruit haute fréquence. Les plans de masse doivent être continus et raccourcis pour réduire l’inductance des boucles.
+
+## Sécurité
+
+- Décharger les condensateurs haute tension avant intervention.
+- Utiliser des sondes adaptées (catégories CAT I à IV) lorsque l’on manipule du secteur.
+- Porter lunettes et gants si risque d’étincelles ou de projections.
+- Ne jamais travailler seul sur des tensions dangereuses.
+
+## Documentation et traçabilité
+
+Consignez chaque itération : schéma révisé, composants changés, mesures observées. Cela facilite le retour en arrière et la communication au sein d’une équipe. Utilisez un tableur ou un logiciel de gestion de laboratoire pour archiver les résultats.
+
+Une instrumentation bien maîtrisée fait gagner un temps précieux et évite des diagnostics approximatifs. L’électronique n’est pas qu’un exercice théorique : c’est une pratique où l’on doit prouver, mesure à l’appui, que le système fonctionne dans les limites définies.

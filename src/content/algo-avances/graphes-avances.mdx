@@ -1,0 +1,408 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+import { DijkstraVisualizer } from '@/components/DijkstraVisualizer'
+
+# Graphes avancés
+
+Les algorithmes sur les graphes avancés permettent de résoudre des problèmes complexes comme trouver les plus courts chemins, construire des arbres couvrants minimaux, et gérer les flots dans un réseau.
+
+## Plus courts chemins
+
+### Algorithme de Dijkstra
+
+L'algorithme de Dijkstra résout le problème du plus court chemin à partir d'un sommet source dans un graphe pondéré à arêtes positives.
+
+#### Exemple (Python)
+
+```python
+import heapq
+
+def dijkstra(graph, start):
+    distances = {node: float('inf') for node in graph}
+    distances[start] = 0
+    pq = [(0, start)]
+    
+    while pq:
+        current_distance, current_node = heapq.heappop(pq)
+        
+        if current_distance > distances[current_node]:
+            continue
+            
+        for neighbor, weight in graph[current_node].items():
+            distance = current_distance + weight
+            
+            if distance < distances[neighbor]:
+                distances[neighbor] = distance
+                heapq.heappush(pq, (distance, neighbor))
+                
+    return distances
+
+# Exemple de graphe
+graph = {
+    'A': {'B': 1, 'C': 4},
+    'B': {'A': 1, 'C': 2, 'D': 5},
+    'C': {'A': 4, 'B': 2, 'D': 1},
+    'D': {'B': 5, 'C': 1}
+}
+
+print(dijkstra(graph, 'A'))
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`import heapq
+
+def dijkstra(graph, start):
+    distances = {node: float('inf') for node in graph}
+    distances[start] = 0
+    pq = [(0, start)]
+    
+    while pq:
+        current_distance, current_node = heapq.heappop(pq)
+        
+        if current_distance > distances[current_node]:
+            continue
+            
+        for neighbor, weight in graph[current_node].items():
+            distance = current_distance + weight
+            
+            if distance < distances[neighbor]:
+                distances[neighbor] = distance
+                heapq.heappush(pq, (distance, neighbor))
+                
+    return distances
+
+graph = {
+    'A': {'B': 1, 'C': 4},
+    'B': {'A': 1, 'C': 2, 'D': 5},
+    'C': {'A': 4, 'B': 2, 'D': 1},
+    'D': {'B': 5, 'C': 1}
+}
+
+print(dijkstra(graph, 'A'))
+`}
+/>
+
+#### Visualisation
+
+<DijkstraVisualizer />
+
+### Algorithme de Bellman-Ford
+
+L'algorithme de Bellman-Ford résout le problème du plus court chemin dans un graphe pondéré, même avec des arêtes de poids négatif. Il peut également détecter les cycles de poids négatif.
+
+#### Exemple (Python)
+
+```python
+def bellman_ford(graph, start):
+    distances = {node: float('inf') for node in graph}
+    distances[start] = 0
+    
+    for _ in range(len(graph) - 1):
+        for node in graph:
+            for neighbor, weight in graph[node].items():
+                if distances[node] + weight < distances[neighbor]:
+                    distances[neighbor] = distances[node] + weight
+                    
+    # Vérification des cycles de poids négatif
+    for node in graph:
+        for neighbor, weight in graph[node].items():
+            if distances[node] + weight < distances[neighbor]:
+                raise ValueError("Graphe contient un cycle de poids négatif")
+                
+    return distances
+
+# Exemple de graphe avec poids négatifs
+graph = {
+    'A': {'B': -1, 'C': 4},
+    'B': {'C': 3, 'D': 2, 'E': 2},
+    'C': {},
+    'D': {'B': 1, 'C': 5},
+    'E': {'D': -3}
+}
+
+print(bellman_ford(graph, 'A'))
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`def bellman_ford(graph, start):
+    distances = {node: float('inf') for node in graph}
+    distances[start] = 0
+    
+    for _ in range(len(graph) - 1):
+        for node in graph:
+            for neighbor, weight in graph[node].items():
+                if distances[node] + weight < distances[neighbor]:
+                    distances[neighbor] = distances[node] + weight
+                    
+    # Vérification des cycles de poids négatif
+    for node in graph:
+        for neighbor, weight in graph[node].items():
+            if distances[node] + weight < distances[neighbor]:
+                raise ValueError("Graphe contient un cycle de poids négatif")
+                
+    return distances
+
+graph = {
+    'A': {'B': -1, 'C': 4},
+    'B': {'C': 3, 'D': 2, 'E': 2},
+    'C': {},
+    'D': {'B': 1, 'C': 5},
+    'E': {'D': -3}
+}
+
+print(bellman_ford(graph, 'A'))
+`}
+/>
+
+## Arbres couvrants minimaux
+
+### Algorithme de Kruskal
+
+L'algorithme de Kruskal construit un arbre couvrant minimal en triant les arêtes par poids croissant et en les ajoutant une par une, en évitant de créer des cycles.
+
+#### Exemple (Python)
+
+```python
+class UnionFind:
+    def __init__(self, size):
+        self.parent = list(range(size))
+        self.rank = [0] * size
+
+    def find(self, x):
+        if self.parent[x] != x:
+            self.parent[x] = self.find(self.parent[x])
+        return self.parent[x]
+
+    def union(self, x, y):
+        px, py = self.find(x), self.find(y)
+        if px == py:
+            return False
+        if self.rank[px] < self.rank[py]:
+            px, py = py, px
+        self.parent[py] = px
+        if self.rank[px] == self.rank[py]:
+            self.rank[px] += 1
+        return True
+
+def kruskal(vertices, edges):
+    edges.sort(key=lambda x: x[2])  # Tri par poids
+    uf = UnionFind(vertices)
+    mst = []
+    for u, v, weight in edges:
+        if uf.union(u, v):
+            mst.append((u, v, weight))
+    return mst
+
+# Exemple de graphe
+edges = [(0, 1, 10), (0, 2, 6), (0, 3, 5), (1, 3, 15), (2, 3, 4)]
+vertices = 4
+
+print(kruskal(vertices, edges))
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`class UnionFind:
+    def __init__(self, size):
+        self.parent = list(range(size))
+        self.rank = [0] * size
+
+    def find(self, x):
+        if self.parent[x] != x:
+            self.parent[x] = self.find(self.parent[x])
+        return self.parent[x]
+
+    def union(self, x, y):
+        px, py = self.find(x), self.find(y)
+        if px == py:
+            return False
+        if self.rank[px] < self.rank[py]:
+            px, py = py, px
+        self.parent[py] = px
+        if self.rank[px] == self.rank[py]:
+            self.rank[px] += 1
+        return True
+
+def kruskal(vertices, edges):
+    edges.sort(key=lambda x: x[2])  # Tri par poids
+    uf = UnionFind(vertices)
+    mst = []
+    for u, v, weight in edges:
+        if uf.union(u, v):
+            mst.append((u, v, weight))
+    return mst
+
+edges = [(0, 1, 10), (0, 2, 6), (0, 3, 5), (1, 3, 15), (2, 3, 4)]
+vertices = 4
+
+print(kruskal(vertices, edges))
+`}
+/>
+
+### Algorithme de Prim
+
+L'algorithme de Prim construit un arbre couvrant minimal en partant d'un sommet et en ajoutant à chaque étape l'arête de poids minimal reliant un sommet de l'arbre à un sommet hors de l'arbre.
+
+#### Exemple (Python)
+
+```python
+import heapq
+
+def prim(graph, start):
+    mst = []
+    visited = set([start])
+    edges = [(weight, start, to) for to, weight in graph[start].items()]
+    heapq.heapify(edges)
+    
+    while edges:
+        weight, frm, to = heapq.heappop(edges)
+        if to not in visited:
+            visited.add(to)
+            mst.append((frm, to, weight))
+            for next_to, next_weight in graph[to].items():
+                if next_to not in visited:
+                    heapq.heappush(edges, (next_weight, to, next_to))
+                    
+    return mst
+
+# Exemple de graphe
+graph = {
+    'A': {'B': 1, 'C': 4},
+    'B': {'A': 1, 'C': 2, 'D': 5},
+    'C': {'A': 4, 'B': 2, 'D': 1},
+    'D': {'B': 5, 'C': 1}
+}
+
+print(prim(graph, 'A'))
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`import heapq
+
+def prim(graph, start):
+    mst = []
+    visited = set([start])
+    edges = [(weight, start, to) for to, weight in graph[start].items()]
+    heapq.heapify(edges)
+    
+    while edges:
+        weight, frm, to = heapq.heappop(edges)
+        if to not in visited:
+            visited.add(to)
+            mst.append((frm, to, weight))
+            for next_to, next_weight in graph[to].items():
+                if next_to not in visited:
+                    heapq.heappush(edges, (next_weight, to, next_to))
+                    
+    return mst
+
+graph = {
+    'A': {'B': 1, 'C': 4},
+    'B': {'A': 1, 'C': 2, 'D': 5},
+    'C': {'A': 4, 'B': 2, 'D': 1},
+    'D': {'B': 5, 'C': 1}
+}
+
+print(prim(graph, 'A'))
+`}
+/>
+
+## Flots (aperçu)
+
+Les algorithmes de flots permettent de modéliser et résoudre des problèmes de transport dans un réseau, comme l'acheminement de marchandises ou de données. L'algorithme de Ford-Fulkerson est un exemple classique pour trouver le flot maximal dans un réseau.
+
+## Exercice : Algorithme de Floyd-Warshall
+
+Implémentez l'algorithme de Floyd-Warshall pour trouver les plus courts chemins entre toutes les paires de sommets dans un graphe pondéré.
+
+### Instructions
+
+1. Créez une matrice de distances `dist` où `dist[i][j]` représente la distance du sommet `i` au sommet `j`.
+2. Initialisez la matrice avec les poids des arêtes du graphe. Si aucune arête n'existe, utilisez `float('inf')`.
+3. Pour chaque sommet `k`, mettez à jour la matrice en vérifiant si passer par `k` donne un chemin plus court.
+4. La formule de mise à jour est : `dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])`.
+
+### Exemple de code
+
+```python
+def floyd_warshall(graph):
+    V = len(graph)
+    dist = [[float('inf')] * V for _ in range(V)]
+    
+    # Initialisation
+    for i in range(V):
+        for j in range(V):
+            if i == j:
+                dist[i][j] = 0
+            elif graph[i][j] != 0:
+                dist[i][j] = graph[i][j]
+    
+    # Mise à jour
+    for k in range(V):
+        for i in range(V):
+            for j in range(V):
+                if dist[i][k] + dist[k][j] < dist[i][j]:
+                    dist[i][j] = dist[i][k] + dist[k][j]
+    
+    return dist
+
+# Exemple de graphe
+graph = [
+    [0, 3, float('inf'), 7],
+    [8, 0, 2, float('inf')],
+    [5, float('inf'), 0, 1],
+    [2, float('inf'), float('inf'), 0]
+]
+
+distances = floyd_warshall(graph)
+for row in distances:
+    print(row)
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`def floyd_warshall(graph):
+    V = len(graph)
+    dist = [[float('inf')] * V for _ in range(V)]
+    
+    # Initialisation
+    for i in range(V):
+        for j in range(V):
+            if i == j:
+                dist[i][j] = 0
+            elif graph[i][j] != 0:
+                dist[i][j] = graph[i][j]
+    
+    # Mise à jour
+    for k in range(V):
+        for i in range(V):
+            for j in range(V):
+                if dist[i][k] + dist[k][j] < dist[i][j]:
+                    dist[i][j] = dist[i][k] + dist[k][j]
+    
+    return dist
+
+# Exemple de graphe
+graph = [
+    [0, 3, float('inf'), 7],
+    [8, 0, 2, float('inf')],
+    [5, float('inf'), 0, 1],
+    [2, float('inf'), float('inf'), 0]
+]
+
+distances = floyd_warshall(graph)
+for row in distances:
+    print(row)
+`}
+/>
+
+<Callout type="info" title="Complexité">
+- Dijkstra: O((V + E) log V) avec tas de Fibonacci.
+- Bellman-Ford: O(VE).
+- Kruskal: O(E log E).
+- Prim: O(E log V) avec tas binaire.
+- Floyd-Warshall: O(V^3).
+</Callout>

@@ -1,0 +1,153 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { VonNeumannCycleAnimation } from '@/components/VonNeumannCycleAnimation'
+
+# Architecture de Von Neumann
+
+À quoi ça sert: simplifier l’architecture en utilisant une mémoire unifiée pour instructions et données. Conséquences: contention sur un bus partagé (atténuée par les caches), et risques de sécurité si l’exécution de données n’est pas interdite (NX). Le cycle fetch–decode–execute décrit l’exécution.
+
+## Schéma (conceptuel)
+
+- Mémoire: instructions + données
+- Unité de contrôle: récupère (fetch), décode, exécute
+- ALU: opérations arithmétiques/logiques
+- Bus: adresse, données, contrôle
+
+## Cycle d’instruction
+
+1. PC → mémoire: fetch instruction
+2. Décodage: déterminer opcode/opérandes
+3. Exécution: ALU/mémoire/E/S
+4. Mise à jour du PC
+
+### Pipeline pas à pas
+
+<VonNeumannCycleAnimation />
+
+## Exercice : Simulation du cycle d'instruction
+
+Simulez le cycle d'instruction de Von Neumann pour un processeur très simple avec un jeu d'instructions limité.
+
+### Instructions
+
+1. Notre processeur fictif a les instructions suivantes :
+   - `LOAD addr` : Charge la valeur à l'adresse `addr` dans l'accumulateur (ACC)
+   - `ADD addr` : Ajoute la valeur à l'adresse `addr` à l'accumulateur
+   - `STORE addr` : Stocke la valeur de l'accumulateur à l'adresse `addr`
+   - `HALT` : Arrête l'exécution
+2. La mémoire est un tableau d'entiers.
+3. Le programme counter (PC) pointe vers l'instruction courante.
+4. L'accumulateur (ACC) stocke le résultat des opérations.
+
+### Exemple de programme
+
+```python
+# Programme qui calcule 5 + 3 et stocke le résultat
+# Mémoire :
+# Adresse 0: LOAD 10  (charger 5 dans ACC)
+# Adresse 1: ADD 11   (ajouter 3 à ACC)
+# Adresse 2: STORE 12 (stocker le résultat)
+# Adresse 3: HALT     (arrêter)
+# 
+# Données :
+# Adresse 10: 5
+# Adresse 11: 3
+# Adresse 12: 0 (résultat)
+
+def simulate_von_neumann():
+    # Mémoire (instructions + données)
+    memory = [
+        10,  # LOAD 10
+        11,  # ADD 11
+        12,  # STORE 12
+        0,   # HALT
+        0, 0, 0, 0, 0, 0,  # Espaces vides
+        5,   # Donnée à l'adresse 10
+        3,   # Donnée à l'adresse 11
+        0    # Résultat à l'adresse 12
+    ]
+    
+    # Registres
+    PC = 0  # Program Counter
+    ACC = 0 # Accumulateur
+    
+    # Simulation
+    while True:
+        instruction = memory[PC]
+        
+        if PC == 0:  # LOAD
+            addr = instruction
+            ACC = memory[addr]
+            print(f"LOAD: ACC = {ACC}")
+            PC += 1
+        elif PC == 1:  # ADD
+            addr = instruction
+            ACC += memory[addr]
+            print(f"ADD: ACC = {ACC}")
+            PC += 1
+        elif PC == 2:  # STORE
+            addr = instruction
+            memory[addr] = ACC
+            print(f"STORE: Mémoire[{addr}] = {ACC}")
+            PC += 1
+        elif PC == 3:  # HALT
+            print("HALT: Programme terminé")
+            break
+        else:
+            print("Instruction inconnue")
+            break
+    
+    print(f"Résultat final (adresse 12): {memory[12]}")
+
+simulate_von_neumann()
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`def simulate_von_neumann():
+    # Mémoire (instructions + données)
+    memory = [
+        10,  # LOAD 10
+        11,  # ADD 11
+        12,  # STORE 12
+        0,   # HALT
+        0, 0, 0, 0, 0, 0,  # Espaces vides
+        5,   # Donnée à l'adresse 10
+        3,   # Donnée à l'adresse 11
+        0    # Résultat à l'adresse 12
+    ]
+    
+    # Registres
+    PC = 0  # Program Counter
+    ACC = 0 # Accumulateur
+    
+    # Simulation
+    while True:
+        instruction = memory[PC]
+        
+        if PC == 0:  # LOAD
+            addr = instruction
+            ACC = memory[addr]
+            print(f"LOAD: ACC = {ACC}")
+            PC += 1
+        elif PC == 1:  # ADD
+            addr = instruction
+            ACC += memory[addr]
+            print(f"ADD: ACC = {ACC}")
+            PC += 1
+        elif PC == 2:  # STORE
+            addr = instruction
+            memory[addr] = ACC
+            print(f"STORE: Mémoire[{addr}] = {ACC}")
+            PC += 1
+        elif PC == 3:  # HALT
+            print("HALT: Programme terminé")
+            break
+        else:
+            print("Instruction inconnue")
+            break
+    
+    print(f"Résultat final (adresse 12): {memory[12]}")
+
+simulate_von_neumann()
+`}
+/>

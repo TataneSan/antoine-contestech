@@ -1,0 +1,33 @@
+import { StepRail } from '@/components/StepRail'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Observabilité
+
+On observe par trois canaux complémentaires: métriques pour les tendances, logs pour les événements, et traces pour les parcours distribués. Les SLI mesurent ce qui compte pour l’utilisateur, les SLO fixent un objectif raisonnable, et l’erreur budgétée cadre le rythme des changements. Une alerte doit pointer une action concrète et éviter le bruit chronique.
+
+L’observabilité n’est pas un « dashboard » de plus: c’est un outil d’enquête. On instrumente d’abord, on pose des hypothèses ensuite, puis on étaye par des corrélations et des expériences contrôlées. Les traces aident à comprendre les dépendances; les métriques de saturation évitent de confondre symptômes et causes.
+
+## Animation: de l’instrumentation aux SLO
+
+<StepRail
+  steps={[
+    { title: 'Instrumenter', caption: 'Logs, métriques, traces (OpenTelemetry)' },
+    { title: 'SLI/SLO', caption: 'Ce que voit l’utilisateur' },
+    { title: 'Alerter', caption: 'Seuils, taux d’erreur, burn rate' },
+    { title: 'Enquêter', caption: 'Corréler et tracer le chemin' },
+    { title: 'Améliorer', caption: 'Boucle: post‑mortems, budgets' },
+  ]}
+  active={0}
+/>
+
+## Diagramme: requête traçée de bout en bout
+
+<SequenceDiagram
+  lanes={["Frontend", "API", "DB"]}
+  messages={[
+    { from: 'Frontend', to: 'API', label: 'GET /items (traceId=...)', color: 'blue' },
+    { from: 'API', to: 'DB', label: 'SELECT ... (span, tags)' },
+    { from: 'DB', to: 'API', label: 'rows + duration' },
+    { from: 'API', to: 'Frontend', label: '200 + traceId' },
+  ]}
+/>

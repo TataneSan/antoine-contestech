@@ -1,0 +1,339 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+import { TcpCongestionAnimation } from '@/components/TcpCongestionAnimation'
+
+# Modèle TCP/IP
+
+Le modèle TCP/IP est un ensemble de protocoles de communication qui permet l'interconnexion de réseaux hétérogènes. Il est organisé en quatre couches principales.
+
+> Objectifs d’apprentissage
+>
+> - Expliquer l’encapsulation entre couches et l’adressage (IP, ports).
+> - Différencier TCP et UDP (fiabilité, ordre, congestion) et savoir quand utiliser l’un ou l’autre.
+> - Comprendre MTU/MSS, fragmentation et Path MTU Discovery (PMTUD).
+> - Décrire le 3‑way handshake, les flags TCP et les états de fermeture.
+
+## Couches du modèle TCP/IP
+
+### 1. Couche Application
+- Protocoles : HTTP, FTP, SMTP, DNS, etc.
+- Responsabilités : Fournir des services réseau aux applications utilisateur.
+
+### 2. Couche Transport
+- Protocoles : TCP (fiable) et UDP (rapide).
+- Responsabilités : 
+  - TCP : Contrôle de flux, correction d'erreurs, segmentation.
+  - UDP : Transmission rapide sans garantie.
+
+### 3. Couche Internet (IP)
+- Protocole principal : IP (IPv4/IPv6).
+- Responsabilités : Routage des paquets entre réseaux, adressage logique.
+
+### 4. Couche Lien (ou Accès réseau)
+- Protocoles : Ethernet, WiFi, PPP, etc.
+- Responsabilités : Transmission physique, adressage matériel (MAC).
+
+## Encapsulation
+
+L'encapsulation est le processus par lequel chaque couche ajoute ses propres en-têtes (et parfois une queue) aux données reçues de la couche supérieure.
+
+1. **Données applicatives** (message)
+2. **Couche Transport** : Ajout en-tête TCP/UDP → Segment
+3. **Couche Internet** : Ajout en-tête IP → Paquet
+4. **Couche Lien** : Ajout en-tête Ethernet → Trame
+5. **Transmission sur le support physique** → Bits
+
+## TCP en bref: fiabilité et contrôle de congestion
+
+- Handshake à 3 temps: SYN → SYN‑ACK → ACK. Fermeture: FIN/ACK et états (TIME_WAIT, CLOSE_WAIT).
+- Séquencement: n° de séquence/ack; retransmission sur timeout (RTO) + Fast Retransmit (dupACKs).
+- Contrôle de flux: fenêtre (rwnd). Contrôle de congestion: slow start, congestion avoidance (cwnd).
+- Flags: SYN (ouverture), ACK (accusé), FIN (fermeture), RST (réinitialisation), PSH/URG (peu utilisés aujourd’hui).
+
+### Diagramme: 3‑way handshake et fermeture
+
+<SequenceDiagram
+  lanes={["Client", "Serveur"]}
+  messages={[
+    { from: 'Client', to: 'Serveur', label: 'SYN seq=x', color: 'blue' },
+    { from: 'Serveur', to: 'Client', label: 'SYN‑ACK seq=y ack=x+1', color: 'emerald' },
+    { from: 'Client', to: 'Serveur', label: 'ACK ack=y+1' },
+    { from: 'Client', to: 'Serveur', label: 'FIN', color: 'violet' },
+    { from: 'Serveur', to: 'Client', label: 'ACK puis FIN' },
+    { from: 'Client', to: 'Serveur', label: 'ACK (→ TIME_WAIT)' },
+  ]}
+/>
+
+<Callout type="info" title="Quand UDP ?">
+  Quand l’ordre/fiabilité peut être géré par l’application et que la latence prime: DNS, QUIC (au‑dessus d’UDP), streaming temps réel… UDP n’a pas de congestion implicite: utiliser des stratégies applicatives.
+</Callout>
+
+### Animation: contrôle de congestion TCP
+
+<TcpCongestionAnimation />
+
+## MTU, MSS et fragmentation
+
+- MTU (Ethernet typique 1500 octets): taille maximale d’une trame L2.
+- MSS: taille utile TCP maximale (≈ MTU − en‑têtes IP/TCP). Trop grande → fragmentation IP si DF=0, sinon ICMP « Fragmentation needed » avec PMTUD.
+- Recommandation: éviter la fragmentation; PMTUD ajuste la MSS; attention aux pare‑feux qui bloquent ICMP → « black hole ».
+
+<Callout type="warning" title="PMTUD brisé">
+  Si les ICMP « Fragmentation needed » sont filtrés, des connexions semblent « geler ». Corriger les ACL/pare‑feux ou activer PLPMTUD côté hôte.
+</Callout>
+
+## Ports, NAT et état
+
+- Ports: identifient les processus (TCP/UDP). Paires `{IP src, port src, IP dst, port dst}` définissent un flux.
+- NAT: traduit adresses et ports; garde un état (table); timeouts différents TCP/UDP.
+- Effet: le serveur ne peut pas initier de connexion vers un client NATé; attention au keep‑alive.
+
+## États de fermeture (aperçu)
+
+- TIME_WAIT côté qui envoie le dernier ACK (double de MSL); évite que d’anciens segments ne perturbent une nouvelle connexion.
+- CLOSE_WAIT quand l’app n’a pas encore fermé après réception de FIN; souvent signe d’app qui ne `close()` pas.
+
+## Quiz éclair
+
+<Quiz
+  question="Quel signal ouvre une connexion TCP ?"
+  choices={["SYN", "FIN", "RST"]}
+  answerIndex={0}
+  explanation="Le 3‑way handshake commence par SYN, suivi de SYN‑ACK puis ACK."
+/>
+
+<Quiz
+  question="Quelle affirmation est vraie sur la fragmentation ?"
+  choices={["Souhaitable pour maximiser le débit", "À éviter via MSS/PMTUD, sinon pénalité", "Ne concerne que l’application"]}
+  answerIndex={1}
+  explanation="Éviter la fragmentation IP (MSS/PMTUD). Sinon performances dégradées et risques de pertes."
+/>
+
+## Exercice : Simulation d'encapsulation/décapsulation
+
+Simulez le processus d'encapsulation et de décapsulation d'un message à travers les couches TCP/IP.
+
+### Instructions
+
+1. Créez une classe pour chaque couche du modèle TCP/IP.
+2. Implémentez la méthode `encapsuler(donnees)` qui ajoute l'en-tête approprié.
+3. Implémentez la méthode `decapsuler(trame)` qui extrait les données et l'en-tête.
+4. Simulez l'envoi d'un message simple à travers toutes les couches.
+
+### Exemple de code
+
+```python
+class CoucheApplication:
+    def encapsuler(self, message):
+        print("Couche Application: Message original")
+        return f"[DONNEES]{message}[/DONNEES]"
+    
+    def decapsuler(self, donnees):
+        # Extraction simplifiée
+        contenu = donnees.replace("[DONNEES]", "").replace("[/DONNEES]", "")
+        print("Couche Application: Message extrait")
+        return contenu
+
+class CoucheTransport:
+    def encapsuler(self, donnees):
+        print("Couche Transport: Ajout en-tête TCP")
+        return f"[TCP_ENTETE]{donnees}[/TCP_ENTETE]"
+    
+    def decapsuler(self, segment):
+        # Extraction simplifiée
+        contenu = segment.replace("[TCP_ENTETE]", "").replace("[/TCP_ENTETE]", "")
+        print("Couche Transport: Segment TCP traité")
+        return contenu
+
+class CoucheInternet:
+    def encapsuler(self, donnees):
+        print("Couche Internet: Ajout en-tête IP")
+        return f"[IP_ENTETE]{donnees}[/IP_ENTETE]"
+    
+    def decapsuler(self, paquet):
+        # Extraction simplifiée
+        contenu = paquet.replace("[IP_ENTETE]", "").replace("[/IP_ENTETE]", "")
+        print("Couche Internet: Paquet IP traité")
+        return contenu
+
+class CoucheLien:
+    def encapsuler(self, donnees):
+        print("Couche Lien: Ajout en-tête Ethernet")
+        return f"[ETH_ENTETE]{donnees}[/ETH_ENTETE]"
+    
+    def decapsuler(self, trame):
+        # Extraction simplifiée
+        contenu = trame.replace("[ETH_ENTETE]", "").replace("[/ETH_ENTETE]", "")
+        print("Couche Lien: Trame Ethernet traitée")
+        return contenu
+
+# Simulation de l'envoi d'un message
+def envoyer_message(message):
+    print("=== ENVOI DU MESSAGE ===")
+    
+    # Couche Application
+    app = CoucheApplication()
+    donnees = app.encapsuler(message)
+    print(f"Données: {donnees}\n")
+    
+    # Couche Transport
+    transport = CoucheTransport()
+    segment = transport.encapsuler(donnees)
+    print(f"Segment: {segment}\n")
+    
+    # Couche Internet
+    internet = CoucheInternet()
+    paquet = internet.encapsuler(segment)
+    print(f"Paquet: {paquet}\n")
+    
+    # Couche Lien
+    lien = CoucheLien()
+    trame = lien.encapsuler(paquet)
+    print(f"Trame: {trame}\n")
+    
+    return trame
+
+# Simulation de la réception d'un message
+def recevoir_message(trame):
+    print("=== RECEPTION DU MESSAGE ===")
+    
+    # Couche Lien
+    lien = CoucheLien()
+    paquet = lien.decapsuler(trame)
+    print(f"Paquet: {paquet}\n")
+    
+    # Couche Internet
+    internet = CoucheInternet()
+    segment = internet.decapsuler(paquet)
+    print(f"Segment: {segment}\n")
+    
+    # Couche Transport
+    transport = CoucheTransport()
+    donnees = transport.decapsuler(segment)
+    print(f"Données: {donnees}\n")
+    
+    # Couche Application
+    app = CoucheApplication()
+    message = app.decapsuler(donnees)
+    print(f"Message final: {message}\n")
+    
+    return message
+
+# Exemple d'utilisation
+message_original = "Bonjour, ceci est un test!"
+trame = envoyer_message(message_original)
+message_final = recevoir_message(trame)
+
+print(f"Message original: {message_original}")
+print(f"Message reçu: {message_final}")
+print(f"Transmission réussie: {message_original == message_final}")
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`class CoucheApplication:
+    def encapsuler(self, message):
+        print("Couche Application: Message original")
+        return f"[DONNEES]{message}[/DONNEES]"
+    
+    def decapsuler(self, donnees):
+        # Extraction simplifiée
+        contenu = donnees.replace("[DONNEES]", "").replace("[/DONNEES]", "")
+        print("Couche Application: Message extrait")
+        return contenu
+
+class CoucheTransport:
+    def encapsuler(self, donnees):
+        print("Couche Transport: Ajout en-tête TCP")
+        return f"[TCP_ENTETE]{donnees}[/TCP_ENTETE]"
+    
+    def decapsuler(self, segment):
+        # Extraction simplifiée
+        contenu = segment.replace("[TCP_ENTETE]", "").replace("[/TCP_ENTETE]", "")
+        print("Couche Transport: Segment TCP traité")
+        return contenu
+
+class CoucheInternet:
+    def encapsuler(self, donnees):
+        print("Couche Internet: Ajout en-tête IP")
+        return f"[IP_ENTETE]{donnees}[/IP_ENTETE]"
+    
+    def decapsuler(self, paquet):
+        # Extraction simplifiée
+        contenu = paquet.replace("[IP_ENTETE]", "").replace("[/IP_ENTETE]", "")
+        print("Couche Internet: Paquet IP traité")
+        return contenu
+
+class CoucheLien:
+    def encapsuler(self, donnees):
+        print("Couche Lien: Ajout en-tête Ethernet")
+        return f"[ETH_ENTETE]{donnees}[/ETH_ENTETE]"
+    
+    def decapsuler(self, trame):
+        # Extraction simplifiée
+        contenu = trame.replace("[ETH_ENTETE]", "").replace("[/ETH_ENTETE]", "")
+        print("Couche Lien: Trame Ethernet traitée")
+        return contenu
+
+# Simulation de l'envoi d'un message
+def envoyer_message(message):
+    print("=== ENVOI DU MESSAGE ===")
+    
+    # Couche Application
+    app = CoucheApplication()
+    donnees = app.encapsuler(message)
+    print(f"Données: {donnees}\\n")
+    
+    # Couche Transport
+    transport = CoucheTransport()
+    segment = transport.encapsuler(donnees)
+    print(f"Segment: {segment}\\n")
+    
+    # Couche Internet
+    internet = CoucheInternet()
+    paquet = internet.encapsuler(segment)
+    print(f"Paquet: {paquet}\\n")
+    
+    # Couche Lien
+    lien = CoucheLien()
+    trame = lien.encapsuler(paquet)
+    print(f"Trame: {trame}\\n")
+    
+    return trame
+
+# Simulation de la réception d'un message
+def recevoir_message(trame):
+    print("=== RECEPTION DU MESSAGE ===")
+    
+    # Couche Lien
+    lien = CoucheLien()
+    paquet = lien.decapsuler(trame)
+    print(f"Paquet: {paquet}\\n")
+    
+    # Couche Internet
+    internet = CoucheInternet()
+    segment = internet.decapsuler(paquet)
+    print(f"Segment: {segment}\\n")
+    
+    # Couche Transport
+    transport = CoucheTransport()
+    donnees = transport.decapsuler(segment)
+    print(f"Données: {donnees}\\n")
+    
+    # Couche Application
+    app = CoucheApplication()
+    message = app.decapsuler(donnees)
+    print(f"Message final: {message}\\n")
+    
+    return message
+
+# Exemple d'utilisation
+message_original = "Bonjour, ceci est un test!"
+trame = envoyer_message(message_original)
+message_final = recevoir_message(trame)
+
+print(f"Message original: {message_original}")
+print(f"Message reçu: {message_final}")
+print(f"Transmission réussie: {message_original == message_final}")
+`}
+/>

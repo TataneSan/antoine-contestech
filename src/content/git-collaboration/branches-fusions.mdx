@@ -1,0 +1,40 @@
+import { StepRail } from '@/components/StepRail'
+
+# Branches et fusions
+
+Une branche est un nom sur un commit. En créer une, c’est matérialiser une intention: “je teste une idée”. Travailler isolé permet d’itérer sans pression, d’ouvrir une PR et d’en discuter.
+
+## Créer, publier, garder à jour
+
+```bash
+git switch -c feat/upload
+# ... travail ...
+git push -u origin feat/upload
+
+# plus tard, synchroniser avec main
+git fetch origin
+git rebase origin/main      # rejoue vos commits au-dessus de main
+# ou: git merge origin/main  # fusionne en gardant un commit de merge
+```
+
+Rebase rend l’histoire plus linéaire; merge conserve la réalité des événements. Choisissez une convention d’équipe et tenez‑vous‑y.
+
+## Fusionner proprement
+
+Avant de fusionner, faites passer les tests, relisez et simplifiez éventuellement vos commits (squash) s’ils racontent mieux l’histoire ainsi. Sur GitHub, l’option “Squash & merge” produit un commit unique avec la description de la PR.
+
+## Exercice rapide
+
+Créez deux branches qui modifient la même fonction de façon différente. Tentez un rebase l’une sur l’autre; résolvez le conflit, testez et terminez le rebase. Observez l’historique final.
+
+## Animation: rebase pas à pas
+
+<StepRail
+  steps={[
+    { title: 'Pointer la base', caption: 'Récupérer les derniers commits de main' },
+    { title: 'Rejouer', caption: 'Rejouer chaque commit au‑dessus de main' },
+    { title: 'Conflit ?', caption: 'Résoudre, tester, continuer ou abandonner' },
+    { title: 'Histoire linéaire', caption: 'Une lecture propre et continue' },
+  ]}
+  active={0}
+/>

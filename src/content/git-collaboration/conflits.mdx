@@ -1,0 +1,34 @@
+import { StepRail } from '@/components/StepRail'
+
+# Résolution de conflits
+
+Un conflit apparaît quand deux commits touchent la même zone d’un fichier. Git vous montre des marqueurs `<<<<<<<`, `=======`, `>>>>>>>`. Votre travail consiste à choisir (ou combiner) les versions et à retirer ces marqueurs.
+
+## Stratégie sereine
+
+1) Lisez le diff complet pour comprendre le contexte; ne restez pas perdu dans un seul fichier.
+2) Résolvez fichier par fichier; lancez vos tests localement.
+3) Marquez les fichiers comme résolus, puis continuez:
+
+```bash
+git add src/module.ts
+git rebase --continue   # ou git merge --continue
+```
+
+Si vous vous embrouillez, `git rebase --abort` remet l’état initial. Respirez et recommencez calmement avec une meilleure compréhension des changements.
+
+## Outils
+
+Un bon diff à 3 colonnes (local/base/remote) accélère la résolution. Les éditeurs modernes (VS Code, IntelliJ) proposent des assistants visuels efficaces. Restez néanmoins capable de comprendre les marqueurs dans un terminal: cela dépanne en environnement serveur.
+
+## Animation: cycle de résolution
+
+<StepRail
+  steps={[
+    { title: 'Voir le contexte', caption: 'Relire le diff global et l’intention' },
+    { title: 'Résoudre', caption: 'Éditer, compiler, exécuter les tests' },
+    { title: 'Marquer résolu', caption: 'git add; puis --continue' },
+    { title: 'Reprendre/abandonner', caption: 'Trop complexe ? --abort et replanifier' },
+  ]}
+  active={1}
+/>

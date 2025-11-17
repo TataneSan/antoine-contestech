@@ -1,0 +1,105 @@
+import { DijkstraVisualizer } from '@/components/DijkstraVisualizer'
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { StepRail } from '@/components/StepRail'
+import { Callout } from '@/components/Callout'
+
+# Plus courts chemins — Dijkstra
+
+À quoi ça sert: trouver les plus courts chemins depuis une source quand les poids sont non négatifs. Comment: exploration par distances croissantes avec une file de priorité; alternatives si poids négatifs (Bellman‑Ford) ou heuristique (A*).
+
+> Objectifs d’apprentissage
+>
+> - Comprendre la relaxation, l’invariant de l’exploration par distances croissantes.
+> - Utiliser une file de priorité et éviter les mises à jour coûteuses (technique des entrées « outdated »).
+> - Identifier les limites: poids négatifs, graphes denses, variantes multi‑sources.
+
+## Principe
+
+L’algorithme maintient une distance minimale `dist[u]` pour chaque sommet, initialisée à l’infini sauf pour la source. Une file de priorité ordonne les sommets par coût croissant. À chaque itération, on extrait le sommet de coût minimal et on tente d’améliorer (« relaxer ») ses voisins. Le procédé se répète jusqu’à explorer tous les sommets atteignables; si l’on cherche uniquement un but `t`, on peut s’arrêter dès que `t` est extrait de la file: sa distance est alors optimale.
+
+## Visualisation interactive
+
+<DijkstraVisualizer />
+
+## Animation: déroulé conceptuel
+
+<StepRail
+  steps={[
+    { title: 'Init', caption: 'dist[src]=0 ; autres=∞ ; PQ=(0,src)' },
+    { title: 'Extraire min', caption: 'Sommet coût min ; ignorer les entrées outdated' },
+    { title: 'Relaxer', caption: 'Si d(u)+w < dist[v] → MAJ + push(pq)' },
+    { title: 'Répéter', caption: 'Jusqu’à vider la PQ ; prev reconstitue le chemin' },
+  ]}
+  active={0}
+/>
+## Implémentation (Python)
+
+```python
+import heapq
+
+def dijkstra(graph, start):
+    # graph: dict[str, dict[str, int]]  ex: {'A': {'B':1,'C':4}, 'B': {'C':2}}
+    INF = 10**18
+    dist = {u: INF for u in graph}
+    prev = {u: None for u in graph}
+    dist[start] = 0
+    pq = [(0, start)]
+
+    while pq:
+        d, u = heapq.heappop(pq)
+        if d != dist[u]:
+            continue
+        for v, w in graph[u].items():
+            nd = d + w
+            if nd < dist.get(v, INF):
+                dist[v] = nd
+                prev[v] = u
+                heapq.heappush(pq, (nd, v))
+    return dist, prev
+
+def path(prev, t):
+    out = []
+    while t is not None:
+        out.append(t)
+        t = prev[t]
+    return list(reversed(out))
+
+g = {
+    'A': {'B': 1, 'C': 4},
+    'B': {'C': 2, 'D': 5},
+    'C': {'D': 1},
+    'D': {}
+}
+
+dist, prev = dijkstra(g, 'A')
+print(dist)
+print(path(prev, 'D'))
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`import heapq\n\n# Dijkstra\nINF = 10**18\n\ndef dijkstra(graph, start):\n    dist = {u: INF for u in graph}\n    prev = {u: None for u in graph}\n    dist[start] = 0\n    pq = [(0, start)]\n    while pq:\n        d, u = heapq.heappop(pq)\n        if d != dist[u]:\n            continue\n        for v, w in graph[u].items():\n            nd = d + w\n            if nd < dist.get(v, INF):\n                dist[v] = nd\n                prev[v] = u\n                heapq.heappush(pq, (nd, v))\n    return dist, prev\n\n# Reconstruire un chemin jusqu'à t\ndef path(prev, t):\n    out = []\n    while t is not None:\n        out.append(t)\n        t = prev[t]\n    return list(reversed(out))\n\n# Graphe d'exemple\ng = {\n    'A': {'B': 1, 'C': 4},\n    'B': {'C': 2, 'D': 5},\n    'C': {'D': 1},\n    'D': {}\n}\n\ndist, prev = dijkstra(g, 'A')\nprint('dist=', dist)\nprint('chemin A->D =', path(prev, 'D'))\n`}
+/>
+
+## Complexité
+
+Avec un tas binaire, la complexité est O((V+E) log V). Sur graphe dense, une variante sans tas donne O(V^2) et reste acceptable. En théorie, un tas de Fibonacci permet O(E + V log V), mais l’overhead le rend peu attractif en pratique.
+
+<Callout type="warning" title="Attention aux poids négatifs">
+  Dijkstra n’est pas valide si des arêtes ont des poids négatifs (utiliser Bellman–Ford).
+</Callout>
+
+## Pièges et variantes
+
+- Multi‑sources: initialiser la PQ avec toutes les sources à 0.
+- Densité élevée: un tableau des distances + choix naïf donne O(V^2) acceptable sur petits graphes denses.
+- Graphes orientés vs non orientés: bien définir les arêtes; ne pas doubler par erreur.
+
+## Mini‑quiz
+
+<Quiz
+  question="Quel cas invalide Dijkstra ?"
+  choices={["Arêtes de poids non négatifs", "Arêtes de poids négatifs", "Graphe non connexe"]}
+  answerIndex={1}
+  explanation="Des poids négatifs invalident Dijkstra; préférer Bellman–Ford."
+/>

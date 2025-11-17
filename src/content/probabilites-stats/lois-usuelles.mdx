@@ -1,0 +1,49 @@
+import { StepRail } from '@/components/StepRail'
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Lois usuelles
+
+Plusieurs distributions apparaissent sans cesse en pratique. La Bernoulli modélise un succès/échec; la Binomiale compte des succès indépendants; la Poisson décrit des comptages d’événements rares sur un intervalle avec un taux à peu près constant; la Géométrique encode le nombre d’essais jusqu’au premier succès. Ces lois servent à raisonner sur des systèmes simples et à construire des approximations.
+
+Du côté continu, l’Uniforme représente une ignorance bornée; l’Exponentielle modélise des temps d’attente sans mémoire; la Normale émerge naturellement par addition d’effets indépendants. La Log‑normale capture des phénomènes multiplicatifs. Savoir quand une loi est un bon modèle est plus important que savoir la manipuler par cœur. Dans un projet, on choisit une loi parce qu’elle explique les mécanismes observés, puis on vérifie l’ajustement par des graphiques de diagnostic.
+
+## Panorama animé
+
+<StepRail
+  steps={[
+    { title: 'Bernoulli/Binomiale', caption: 'Succès/échecs indépendants' },
+    { title: 'Poisson', caption: 'Comptages rares (taux λ)' },
+    { title: 'Géométrique', caption: 'Essais jusqu’au 1er succès' },
+    { title: 'Exponentielle', caption: 'Temps d’attente sans mémoire' },
+    { title: 'Normale', caption: 'Somme d’effets (CLT)' },
+  ]}
+  active={0}
+/>
+
+## Playground: Binomiale et approximation normale
+
+<EditorPlayground
+  language="python"
+  initialCode={`import random, math
+
+# Simulation Binomiale(n,p) et approx Normale(np, np(1-p))
+n=50; p=0.3; N=20000
+def bino():
+    return sum(1 if random.random()<p else 0 for _ in range(n))
+
+samples=[bino() for _ in range(N)]
+m=sum(samples)/N
+v=sum((x-m)**2 for x in samples)/N
+print('moyenne~', round(m,3), ' var~', round(v,3), ' theo=', n*p, n*p*(1-p))
+
+# Probabilité P(X>=k) par échantillonnage vs approx gaussienne (continuity correction)
+k=20
+px=sum(1 for x in samples if x>=k)/N
+mu=n*p; sigma=(n*p*(1-p))**0.5
+from math import erf, sqrt
+def Phi(z):
+    return 0.5*(1+erf(z/sqrt(2)))
+pgauss=1-Phi((k-0.5-mu)/sigma)
+print('P(X>=',k,') ~', round(px,3), ' approxN=', round(pgauss,3))
+`}
+/>

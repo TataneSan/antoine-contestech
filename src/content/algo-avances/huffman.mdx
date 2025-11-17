@@ -1,0 +1,267 @@
+import { HuffmanVisualizer } from '@/components/HuffmanVisualizer'
+import { StepRail } from '@/components/StepRail'
+
+# Codage de Huffman
+
+À quoi ça sert: compresser sans perte en attribuant des codes courts aux symboles fréquents. Comment: fusion gloutonne des deux fréquences les plus faibles pour construire un arbre binaire et obtenir un code préfixe optimal.
+
+## Principe
+
+L'idée fondamentale du codage de Huffman est d'attribuer des codes plus courts aux caractères les plus fréquents et des codes plus longs aux caractères les moins fréquents. Cela contraste avec les systèmes de codage à longueur fixe comme l'ASCII où chaque caractère utilise le même nombre de bits.
+
+## Animation interactive
+
+Voici une animation qui illustre le fonctionnement de l'algorithme de Huffman :
+
+<HuffmanVisualizer />
+
+## Pas‑à‑pas: construire l’arbre
+
+<StepRail
+  steps={[
+    { title: 'Fréquences', caption: 'Compter les symboles' },
+    { title: 'File min', caption: 'Prendre 2 plus faibles' },
+    { title: 'Fusion', caption: 'Créer nœud somme ; ré‑insérer' },
+    { title: 'Répéter', caption: 'Jusqu’à un seul nœud (racine)' },
+    { title: 'Codes', caption: '0/1 par gauche/droite ; préfixe' },
+  ]}
+  active={0}
+/>
+
+## Algorithme
+
+1. **Calcul des fréquences** : Compter l'occurrence de chaque caractère dans le texte
+2. **Construction de l'arbre** :
+   - Créer un nœud feuille pour chaque caractère avec sa fréquence
+   - Répéter jusqu'à ce qu'il ne reste qu'un seul nœud :
+     - Sélectionner les deux nœuds avec les fréquences les plus basses
+     - Créer un nouveau nœud avec ces deux nœuds comme enfants
+     - La fréquence du nouveau nœud est la somme des fréquences des enfants
+     - Ajouter le nouveau nœud à la liste
+3. **Génération des codes** : Parcourir l'arbre pour attribuer des codes binaires (0 pour gauche, 1 pour droite)
+
+## Implémentation en Python
+
+```python
+import heapq
+from collections import defaultdict, Counter
+
+class NoeudHuffman:
+    def __init__(self, char=None, freq=0, gauche=None, droite=None):
+        self.char = char
+        self.freq = freq
+        self.gauche = gauche
+        self.droite = droite
+    
+    def __lt__(self, other):
+        return self.freq < other.freq
+
+def construire_arbre_huffman(texte):
+    """Construire l'arbre de Huffman à partir d'un texte"""
+    # Compter les fréquences
+    frequences = Counter(texte)
+    
+    # Créer une file de priorité avec les nœuds feuilles
+    file_priorite = [NoeudHuffman(char, freq) for char, freq in frequences.items()]
+    heapq.heapify(file_priorite)
+    
+    # Construire l'arbre
+    while len(file_priorite) > 1:
+        # Extraire les deux nœuds avec les fréquences les plus basses
+        gauche = heapq.heappop(file_priorite)
+        droite = heapq.heappop(file_priorite)
+        
+        # Créer un nouveau nœud avec ces deux nœuds comme enfants
+        fusion = NoeudHuffman(freq=gauche.freq + droite.freq, gauche=gauche, droite=droite)
+        
+        # Ajouter le nouveau nœud à la file
+        heapq.heappush(file_priorite, fusion)
+    
+    return file_priorite[0] if file_priorite else None
+
+def generer_codes(noeud, prefix="", codes=None):
+    """Générer les codes de Huffman à partir de l'arbre"""
+    if codes is None:
+        codes = {}
+    
+    if noeud:
+        # Si c'est une feuille, enregistrer le code
+        if noeud.char is not None:
+            codes[noeud.char] = prefix or "0"  # Gérer le cas d'un seul caractère
+        else:
+            # Sinon, continuer récursivement
+            generer_codes(noeud.gauche, prefix + "0", codes)
+            generer_codes(noeud.droite, prefix + "1", codes)
+    
+    return codes
+
+def compresser_huffman(texte):
+    """Compresser un texte avec l'algorithme de Huffman"""
+    if not texte:
+        return "", {}, None
+    
+    # Construire l'arbre
+    arbre = construire_arbre_huffman(texte)
+    
+    # Générer les codes
+    codes = generer_codes(arbre)
+    
+    # Encoder le texte
+    texte_compresse = "".join(codes[char] for char in texte)
+    
+    return texte_compresse, codes, arbre
+
+def decompresser_huffman(texte_compresse, arbre):
+    """Décompresser un texte compressé avec Huffman"""
+    if not texte_compresse or not arbre:
+        return ""
+    
+    resultat = []
+    noeud_courant = arbre
+    
+    for bit in texte_compresse:
+        # Naviguer dans l'arbre selon le bit
+        if bit == "0":
+            noeud_courant = noeud_courant.gauche
+        else:
+            noeud_courant = noeud_courant.droite
+        
+        # Si on atteint une feuille, ajouter le caractère au résultat
+        if noeud_courant.char is not None:
+            resultat.append(noeud_courant.char)
+            noeud_courant = arbre  # Revenir à la racine
+    
+    return "".join(resultat)
+
+# Exemple d'utilisation
+texte = "HELLO WORLD"
+print(f"Texte original: {texte}")
+
+# Compression
+texte_compresse, codes, arbre = compresser_huffman(texte)
+print(f"Codes de Huffman: {codes}")
+print(f"Texte compressé: {texte_compresse}")
+
+# Calcul des tailles
+taille_originale = len(texte) * 8  # 8 bits par caractère en ASCII
+taille_compressee = len(texte_compresse)
+gain = (1 - taille_compressee / taille_originale) * 100
+
+print(f"Taille originale: {taille_originale} bits")
+print(f"Taille compressée: {taille_compressee} bits")
+print(f"Gain de compression: {gain:.1f}%")
+
+# Décompression
+texte_decompresse = decompresser_huffman(texte_compresse, arbre)
+print(f"Texte décompressé: {texte_decompresse}")
+```
+
+## Propriétés
+
+### Optimalité
+Le codage de Huffman est **optimal** pour un modèle de source sans mémoire (chaque caractère est indépendant des autres). Cela signifie qu'il produit le code à longueur variable avec la plus petite longueur moyenne possible.
+
+### Préfixe
+Le codage de Huffman est un **code préfixe**, ce qui signifie qu'aucun code n'est le préfixe d'un autre code. Cette propriété permet une décompression non ambiguë.
+
+### Complexité
+- **Construction de l'arbre** : O(n log n) où n est le nombre de caractères distincts
+- **Génération des codes** : O(n)
+- **Compression** : O(m) où m est la longueur du texte
+- **Décompression** : O(m)
+
+## Exercice : Implémentation avec sérialisation
+
+Implémentez une version du codage de Huffman qui peut sérialiser l'arbre dans le flux compressé pour une décompression autonome.
+
+### Instructions
+
+1. Créez une fonction pour sérialiser l'arbre de Huffman
+2. Modifiez l'algorithme pour inclure l'arbre dans le flux compressé
+3. Implémentez la décompression qui utilise l'arbre du flux
+
+### Exemple de code
+
+```python
+def serialiser_arbre(noeud):
+    """Sérialiser l'arbre de Huffman en une chaîne binaire"""
+    if noeud.char is not None:
+        # Nœud feuille : '1' + code ASCII sur 8 bits
+        return '1' + format(ord(noeud.char), '08b')
+    else:
+        # Nœud interne : '0' + sous-arbre gauche + sous-arbre droit
+        return '0' + serialiser_arbre(noeud.gauche) + serialiser_arbre(noeud.droite)
+
+def deserialiser_arbre(bits, index=0):
+    """Désérialiser l'arbre de Huffman à partir d'une chaîne binaire"""
+    if bits[index] == '1':
+        # Nœud feuille
+        char_code = bits[index+1:index+9]
+        char = chr(int(char_code, 2))
+        return NoeudHuffman(char=char), index + 9
+    else:
+        # Nœud interne
+        gauche, index_gauche = deserialiser_arbre(bits, index + 1)
+        droite, index_droite = deserialiser_arbre(bits, index_gauche)
+        return NoeudHuffman(gauche=gauche, droite=droite), index_droite
+
+def compresser_avec_arbre(texte):
+    """Compresser avec sérialisation de l'arbre"""
+    if not texte:
+        return ""
+    
+    # Construire l'arbre et générer les codes
+    arbre = construire_arbre_huffman(texte)
+    codes = generer_codes(arbre)
+    
+    # Sérialiser l'arbre
+    arbre_serialise = serialiser_arbre(arbre)
+    
+    # Encoder le texte
+    texte_compresse = "".join(codes[char] for char in texte)
+    
+    # Combiner l'arbre sérialisé et le texte compressé
+    # Format: [longueur_arbre_sur_16_bits][arbre][texte]
+    longueur_arbre = format(len(arbre_serialise), '016b')
+    return longueur_arbre + arbre_serialise + texte_compresse
+
+def decompresser_avec_arbre(flux_compresse):
+    """Décompresser avec désérialisation de l'arbre"""
+    if not flux_compresse:
+        return ""
+    
+    # Extraire la longueur de l'arbre
+    longueur_arbre = int(flux_compresse[:16], 2)
+    
+    # Extraire l'arbre sérialisé
+    arbre_serialise = flux_compresse[16:16+longueur_arbre]
+    
+    # Extraire le texte compressé
+    texte_compresse = flux_compresse[16+longueur_arbre:]
+    
+    # Désérialiser l'arbre
+    arbre, _ = deserialiser_arbre(arbre_serialise)
+    
+    # Décompresser le texte
+    return decompresser_huffman(texte_compresse, arbre)
+
+# Exemple d'utilisation
+texte = "ABRACADABRA"
+flux_compresse = compresser_avec_arbre(texte)
+print(f"Flux compressé: {flux_compresse}")
+
+texte_decompresse = decompresser_avec_arbre(flux_compresse)
+print(f"Texte décompressé: {texte_decompresse}")
+```
+
+## Applications
+
+1. **Compression de fichiers** : Formats comme ZIP, PNG, JPEG utilisent Huffman dans leur processus
+2. **Transmission de données** : Réduction de la bande passante nécessaire
+3. **Stockage** : Réduction de l'espace de stockage requis
+4. **Multimédia** : Compression audio (MP3) et vidéo (MPEG)
+
+Le codage de Huffman est un excellent exemple d'application des structures de données arborescentes et de l'optimisation combinatoire en informatique.
+<Callout type="info" title="Optimalité (idée)">
+  Argument d’échange: dans un code optimal, les deux symboles les moins fréquents sont frères feuilles; la fusion gloutonne préserve l’optimalité.
+</Callout>

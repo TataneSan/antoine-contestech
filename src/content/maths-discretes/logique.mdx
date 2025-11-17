@@ -1,0 +1,124 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { TruthTableBuilder } from '@/components/TruthTableBuilder'
+
+# Logique propositionnelle
+
+À quoi ça sert: formaliser des arguments et raisonner correctement sur des prédicats. Comment: syntaxe/sémantique, tables de vérité, équivalences (pour transformer) et esquisse de preuves (modus ponens/tollens, contraposée).
+
+> Objectifs d’apprentissage
+>
+> - Construire des tables de vérité et décider tautologie/contradiction/contingence.
+> - Utiliser des équivalences usuelles (De Morgan, implication, double négation) pour simplifier.
+> - Esquisser des preuves par déduction (modus ponens/tollens, contraposée).
+
+## Tables de vérité (Python)
+
+<EditorPlayground
+  language="python"
+  initialCode={`vals = [False, True]
+print('p q | p->q | p<->q')
+for p in vals:
+  for q in vals:
+    imp = (not p) or q
+    eqv = (p and q) or ((not p) and (not q))
+    print(int(p), int(q), '|', int(imp), '   |', int(eqv))
+`}
+/>
+
+## Animation: générer une table de vérité
+
+<TruthTableBuilder initialExpression="p -> (q ∨ r)" />
+
+## Équivalences usuelles (rappel)
+
+- Implication: `p → q ≡ ¬p ∨ q`
+- Contraposée: `p → q ≡ ¬q → ¬p`
+- De Morgan: `¬(p ∧ q) ≡ ¬p ∨ ¬q`, `¬(p ∨ q) ≡ ¬p ∧ ¬q`
+- Double négation: `¬¬p ≡ p`
+- Distribution: `p ∧ (q ∨ r) ≡ (p ∧ q) ∨ (p ∧ r)`
+
+## Quantificateurs (pièges classiques)
+
+Avec des prédicats sur des ensembles, l’ordre des quantificateurs change le sens.
+
+Exemples courants:
+
+- `∀x ∃y P(x,y)` ne dit pas la même chose que `∃y ∀x P(x,y)`. Le premier autorise que y dépende de x; le second impose un y unique valable pour tous les x.
+- Nier un quantificateur inverse le symbole et nie le prédicat: `¬(∀x P(x)) ≡ ∃x ¬P(x)` et `¬(∃x P(x)) ≡ ∀x ¬P(x)`.
+
+Erreurs fréquentes chez les humains: oublier que l’implication `P→Q` est vraie quand P est fausse; interpréter “pour tout” comme “il existe” et inversement. La table de vérité et ces équivalences évitent ces pièges.
+
+## Mini‑quiz
+
+<Quiz
+  question="Laquelle est une équivalence vraie ?"
+  choices={["p → q ≡ q → p", "p → q ≡ ¬p ∨ q", "p → q ≡ p ∧ q"]}
+  answerIndex={1}
+  explanation="L’équivalence valide est p → q ≡ ¬p ∨ q."
+/>
+
+## Exercice : Vérification de validité d'arguments logiques
+
+Implémentez un programme Python qui vérifie la validité d'un argument logique en utilisant les tables de vérité.
+
+### Instructions
+
+1. Un argument est valide si, chaque fois que toutes les prémisses sont vraies, la conclusion est également vraie.
+2. Considérons l'argument suivant :
+   - Prémisse 1 : p → q
+   - Prémisse 2 : p
+   - Conclusion : q
+3. Ce type d'argument s'appelle le modus ponens.
+4. Écrivez un programme qui génère la table de vérité pour cet argument et vérifie sa validité.
+
+### Exemple de code
+
+```python
+def modus_ponens_validity():
+    vals = [False, True]
+    print('p q | p->q | p | q | Valide?')
+    valid = True
+    
+    for p in vals:
+        for q in vals:
+            premise1 = (not p) or q  # p -> q
+            premise2 = p
+            conclusion = q
+            
+            # L'argument est invalide si les prémisses sont vraies et la conclusion fausse
+            if premise1 and premise2 and not conclusion:
+                valid = False
+            
+            print(int(p), int(q), '|', int(premise1), '|', int(premise2), '|', int(conclusion), '|', 
+                  'Oui' if not (premise1 and premise2 and not conclusion) else 'Non')
+    
+    print("L'argument est valide :", valid)
+
+modus_ponens_validity()
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`def modus_ponens_validity():
+    vals = [False, True]
+    print('p q | p->q | p | q | Valide?')
+    valid = True
+    
+    for p in vals:
+        for q in vals:
+            premise1 = (not p) or q  # p -> q
+            premise2 = p
+            conclusion = q
+            
+            # L'argument est invalide si les prémisses sont vraies et la conclusion fausse
+            if premise1 and premise2 and not conclusion:
+                valid = False
+            
+            print(int(p), int(q), '|', int(premise1), '|', int(premise2), '|', int(conclusion), '|', 
+                  'Oui' if not (premise1 and premise2 and not conclusion) else 'Non')
+    
+    print("L'argument est valide :", valid)
+
+modus_ponens_validity()
+`}
+/>

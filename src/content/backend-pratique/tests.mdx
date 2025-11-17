@@ -1,0 +1,185 @@
+import { StepRail } from '@/components/StepRail'
+
+# Tests et observabilité
+
+Des tests unitaires pour la logique pure, d’intégration pour les endpoints critiques et de contract pour stabiliser l’API côté client. Ajoutez des logs structurés (JSON), des métriques (latences, taux d’erreur) et de la traçabilité (correlation id) pour diagnostiquer. Les tests ne remplacent pas l’observabilité; l’observabilité ne remplace pas les tests.
+
+Les tests d’intégration démarrent l’app avec des dépendances éphémères (DB en mémoire/conteneur) et valident des parcours réalistes. Les mocks s’utilisent avec mesure: moquez le réseau lointain, pas la base si votre code dépend des index et transactions. Les tests de charge légers capturent régressions flagrantes (latences x10, fuites mémoire) avant la prod.
+
+Mini‑exercice: testez `POST /signup` (chemin heureux, email déjà pris, mot de passe trop court) puis ajoutez un test de contrat qui vérifie la structure de l’erreur (Problem Details) et la présence d’un `traceId`.
+
+## Animation: pyramide de tests pragmatique
+
+<StepRail
+  steps={[
+    { title: 'Unitaires', caption: 'Rapides, isolés, logique pure' },
+    { title: 'Intégration', caption: 'Infra éphémère; endpoints critiques' },
+    { title: 'Contrats', caption: 'Stabiliser l’API (client/serveur)' },
+    { title: 'E2E', caption: 'Parcours clés; flakiness maîtrisée' },
+    { title: 'Perf', caption: 'Smoke load; budgets en CI' },
+  ]}
+  active={1}
+/>
+
+## Diagramme: traçage d’une requête (logs, métriques, traces)
+
+<SequenceDiagram
+  lanes={["Client", "API", "DB", "Observabilité"]}
+  messages={[
+    { from: "Client", to: "API", label: "POST /signup", color: "blue" },
+    { from: "API", to: "DB", label: "INSERT users (tx)", color: "emerald" },
+    { from: "DB", to: "API", label: "OK" },
+    { from: "API", to: "Client", label: "201 Created" },
+    { from: "API", to: "Observabilité", label: "Log JSON + métriques (latence, status) + traceId", style: "dashed" },
+  ]}
+/>
+
+### Anti‑flakiness checklist
+
+<MotionFadeIn>
+  <ul>
+    <li>Données et seeds déterministes; horloges figées (fake timers) pour éviter les effets du temps.</li>
+    <li>Retrys uniquement sur opérations idempotentes; backoff borné; limites claires.</li>
+    <li>Infra éphémère pour l’intégration (DB conteneur/mémoire); pas d’appels réseau externes réels.</li>
+    <li>Timeouts explicites par test; journaux/artefacts collectés automatiquement en cas d’échec.</li>
+    <li>Tests de contrat pour stabiliser l’interface et éviter les cassures silencieuses côté client.</li>
+  </ul>
+</MotionFadeIn>
+
+## Exemples de code pratiques
+
+### Intégration: POST /signup avec Supertest
+
+```ts
+import request from 'supertest'
+import { app } from '../src/app'
+import { createTestDb, resetDb, destroyDb } from './helpers/db'
+
+beforeAll(async () => { await createTestDb() })
+afterAll(async () => { await destroyDb() })
+beforeEach(async () => { await resetDb() })
+
+describe('POST /signup', () => {
+  it('chemin heureux', async () => {
+    const res = await request(app)
+      .post('/signup')
+      .send({ email: 'a@b.c', password: 'S3cure#123' })
+      .set('x-correlation-id', 't-1')
+    expect(res.status).toBe(201)
+    expect(res.body.user.id).toBeDefined()
+  })
+
+  it('email déjà pris', async () => {
+    await request(app).post('/signup').send({ email: 'x@y.z', password: 'S3cure#123' })
+    const res = await request(app).post('/signup').send({ email: 'x@y.z', password: 'S3cure#123' })
+    expect(res.status).toBe(409)
+    expect(res.body.type).toBe('https://example.com/conflict')
+  })
+
+  it('mot de passe trop court', async () => {
+    const res = await request(app).post('/signup').send({ email: 'a@b.c', password: '123' })
+    expect(res.status).toBe(422)
+    expect(res.body.errors).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'password' })]))
+  })
+})
+```
+
+<Callout type="info" title="Dépendances éphémères">
+  Démarrez une base jetable par suite de tests (containers, mémoire) et appliquez les migrations au <em>setup</em>. Nettoyez entre tests (TRUNCATE/transactions) pour l’isolation.
+</Callout>
+
+### Tests de contrat: Problem Details + traceId
+
+```ts
+import request from 'supertest'
+import { z } from 'zod'
+import { app } from '../src/app'
+
+const Problem = z.object({
+  type: z.string().url(),
+  title: z.string(),
+  status: z.number().int(),
+  detail: z.string().optional(),
+  traceId: z.string().optional(),
+  errors: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
+})
+
+test('Problem Details shape', async () => {
+  const res = await request(app).post('/signup').send({ email: 'a@b.c', password: '123' })
+  expect(res.status).toBe(422)
+  expect(() => Problem.parse(res.body)).not.toThrow()
+  expect(res.body.traceId).toBeDefined()
+})
+```
+
+### Logs structurés + correlation id
+
+```ts
+import pino from 'pino'
+import { randomUUID } from 'node:crypto'
+export const logger = pino({ level: process.env.LOG_LEVEL || 'info' })
+
+export function withCorrelationId(req, _res, next) {
+  req.id = req.get('x-correlation-id') || randomUUID()
+  req.logger = logger.child({ traceId: req.id })
+  next()
+}
+
+app.use(withCorrelationId)
+
+app.post('/signup', async (req, res) => {
+  const start = Date.now()
+  try {
+    // ... traitement métier ...
+    req.logger.info({ route: 'POST /signup' }, 'signup ok')
+    res.status(201).json({ user: { id: 1 } })
+  } catch (e:any) {
+    req.logger.error({ err: e }, 'signup failed')
+    res.status(500).json({ type: 'about:blank', title: 'Internal', status: 500, traceId: req.id })
+  } finally {
+    req.logger.info({ ms: Date.now() - start, status: res.statusCode }, 'request_end')
+  }
+})
+```
+
+<Details>
+  <summary>Propagation W3C <code>traceparent</code></summary>
+  <pre><code className="language-ts">{`export function withTracePropagation(req, res, next) {
+  const tp = req.get('traceparent')
+  if (tp) req.traceparent = tp
+  res.setHeader('traceparent', req.traceparent || \`00-\${crypto.randomUUID().replace(/-/g,'').slice(0,32)}-0000000000000000-01\`)
+  next()
+}`}</code></pre>
+</Details>
+
+### Smoke de charge (10s)
+
+```bash
+npx autocannon -m POST -H 'content-type: application/json' -d 10 -c 20 -b '{"email":"a@b.c","password":"S3cure#123"}' http://localhost:3000/signup
+```
+
+## Quiz rapide
+
+<Quiz
+  question="Quelle stratégie d’environnement privilégier pour des tests d’intégration fiables ?"
+  choices={[
+    "Réutiliser la base de développement locale",
+    "Mocker toutes les dépendances (y compris la DB)",
+    "Base éphémère par suite avec migrations appliquées",
+    "Données partagées entre tests pour aller plus vite"
+  ]}
+  answerIndex={2}
+  explanation="Une base éphémère par suite + migrations assure l’isolation et reproduit la réalité (index, transactions) sans flakiness."
+/>
+
+<Quiz
+  question="Quel signal doit figurer dans chaque log pour corréler une requête ?"
+  choices={[
+    "timestamp uniquement",
+    "traceId/correlation id",
+    "nom de la route",
+    "niveau de log (info/error)"
+  ]}
+  answerIndex={1}
+  explanation="Le traceId permet d’agréger logs, métriques et traces d’un même parcours."
+/>

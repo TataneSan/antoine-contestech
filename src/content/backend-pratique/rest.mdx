@@ -1,0 +1,275 @@
+# Concevoir une API REST
+
+Ressources, représentations, verbes HTTP. Alignez URIs et actions: `GET /users/:id`, `POST /users`, `PATCH /users/:id`. Documentez avec une spec vivante (OpenAPI), versionnez avec parcimonie et restez tolérant côté lecture, strict côté écriture.
+
+Une bonne API décrit clairement son contrat: formats attendus, champs obligatoires et erreurs standardisées. Les codes de statut ne sont pas décoratifs: `201 Created` signale une création réussie avec un `Location` vers la ressource, `204 No Content` confirme une action sans corps de réponse, `409 Conflict` exprime un conflit métier explicite.
+
+Les écritures concurrentes exigent une protection pour éviter les mises à jour perdues. Répondez avec un `ETag` sur lecture et exigez `If-Match` sur écriture; rejetez avec `412 Precondition Failed` si la version a changé. Cette stratégie garde le serveur simple tout en donnant au client la main sur la résolution de conflit.
+
+La pagination et le filtrage doivent être prévisibles. Préférez des curseurs stables à des offsets fragiles quand les collections bougent, et exposez des liens de navigation (`next`, `prev`) dans la réponse. Les champs triables et filtrables se déclarent pour éviter les surprises et les surcharges côté serveur.
+
+Mini‑exercice: dessinez les endpoints d’un mini‑blog (posts, comments), précisez les statuts et les erreurs, et ajoutez des préconditions `If-Match` sur les mises à jour d’articles pour éviter les écrasements inattendus.
+
+## Flow d’écriture robuste (idempotent)
+
+<CompactFlow
+  color="emerald"
+  steps={[
+    { title: 'Valider', caption: 'Contrat, schéma, tailles, auth' },
+    { title: 'Dédupliquer', caption: 'Idempotency‑Key → lookup' },
+    { title: 'Traiter', caption: 'Transaction/commande → DB' },
+    { title: 'Publier', caption: 'Événement/Outbox (optionnel)' },
+    { title: 'Répondre', caption: '201/200 + Location/ETag' },
+  ]}
+/>
+
+## Diagrammes REST : création puis lecture
+
+<SequenceDiagram
+  lanes={["Client", "API"]}
+  messages={[
+    { from: "Client", to: "API", label: "POST /users", color: "blue" },
+    { from: "API", to: "Client", label: "201 Created + Location: /users/:id", color: "emerald" },
+    { from: "Client", to: "API", label: "GET /users/:id", color: "violet" },
+    { from: "API", to: "Client", label: "200 application/json" },
+  ]}
+  progressive
+  showLegend
+/>
+
+### Mise à jour conditionnelle (ETag + If‑Match)
+
+<SequenceDiagram
+  lanes={["Client", "API", "DB"]}
+  messages={[
+    { from: "Client", to: "API", label: "GET /posts/:id", color: "blue" },
+    { from: "API", to: "Client", label: "200 ETag: \"v1\"" },
+    { from: "Client", to: "API", label: "PATCH /posts/:id  If-Match: \"v1\"", color: "violet" },
+    { from: "API", to: "DB", label: "BEGIN + UPDATE", color: "emerald" },
+    { from: "DB", to: "API", label: "OK" },
+    { from: "API", to: "Client", label: "200 ETag: \"v2\"" },
+  ]}
+  />
+
+### Idempotence clé (Idempotency‑Key)
+
+<SequenceDiagram
+  lanes={["Client", "API", "DB"]}
+  messages={[
+    { from: "Client", to: "API", label: "POST /payments (Idempotency‑Key: K)", color: "blue" },
+    { from: "API", to: "DB", label: "Lookup K (déjà traité ?)", color: "emerald" },
+    { from: "DB", to: "API", label: "Miss → traiter et enregistrer K" },
+    { from: "API", to: "Client", label: "201 Created + Location: /payments/:id", color: "violet" },
+    { type: "note", from: "API", label: "Si Retry avec la même clé K → réponse identique (pas de double écriture)", noteSide: "right" },
+  ]}
+  progressive
+  showLegend
+/>
+
+### Checklist REST (animée)
+
+<MotionFadeIn>
+  <ul>
+    <li>URIs stables et orientées ressources (noms pluriels, relations claires).</li>
+    <li>Statuts cohérents (201 avec <code>Location</code> sur création, 409/422 explicites).</li>
+    <li>Préconditions pour la concurrence (ETag + If‑Match → 412 si conflit).</li>
+    <li>Pagination par curseur, filtres/tri documentés, liens de navigation.</li>
+    <li>Erreurs JSON stables (<code>code</code>, <code>message</code>, <code>correlationId</code>).</li>
+  </ul>
+</MotionFadeIn>
+
+## Exemples de code pratiques
+
+### ETag + If‑Match (Express)
+
+```ts
+import type { Request, Response } from 'express'
+import crypto from 'node:crypto'
+
+// Exemple: calcul d’ETag déterministe à partir des champs pertinents
+function computeEtag(obj: any) {
+  const json = JSON.stringify(obj)
+  return `"${crypto.createHash('sha1').update(json).digest('base64').slice(0, 16)}"`
+}
+
+app.get('/posts/:id', async (req: Request, res: Response) => {
+  const post = await db.posts.findById(Number(req.params.id))
+  if (!post) return res.status(404).end()
+  const etag = computeEtag({ id: post.id, updated_at: post.updated_at })
+  res.setHeader('ETag', etag)
+  // 304 si client déjà à jour
+  if (req.headers['if-none-match'] === etag) return res.status(304).end()
+  res.json({ ...post, etag })
+})
+
+app.patch('/posts/:id', async (req: Request, res: Response) => {
+  const id = Number(req.params.id)
+  const ifMatch = req.headers['if-match']
+  if (!ifMatch) return res.status(428).json({ type: 'about:blank', title: 'Precondition Required', status: 428 })
+
+  const current = await db.posts.findById(id)
+  if (!current) return res.status(404).end()
+
+  const currentEtag = computeEtag({ id: current.id, updated_at: current.updated_at })
+  if (ifMatch !== currentEtag) {
+    return res.status(412).json({ type: 'about:blank', title: 'Precondition Failed', status: 412 })
+  }
+
+  const updated = await db.posts.update(id, req.body) // met à jour updated_at
+  const newEtag = computeEtag({ id: updated.id, updated_at: updated.updated_at })
+  res.setHeader('ETag', newEtag)
+  res.json(updated)
+})
+```
+
+<Callout type="info" title="Précision ETag">
+  Un ETag faible (<code>W/</code>) convient à des variations mineures; un ETag fort convient si chaque octet compte. Ici, on utilise un ETag fort dérivé de <code>updated_at</code> et de l’identifiant.
+</Callout>
+
+### Idempotency‑Key (création)
+
+```ts
+// Store minimal (en prod: table idem_keys avec TTL + résultat)
+const idemStore = new Map<string, any>()
+
+app.post('/payments', async (req, res) => {
+  const key = req.get('Idempotency-Key')
+  if (!key) return res.status(400).json({ type: 'about:blank', title: 'Missing Idempotency-Key', status: 400 })
+
+  const cached = idemStore.get(key)
+  if (cached) return res.status(201).json(cached)
+
+  // ... traitement transactionnel: INSERT payment ...
+  const payment = await createPayment(req.body)
+  const result = { id: payment.id, status: 'created' }
+  idemStore.set(key, result)
+  res.status(201).json(result)
+})
+```
+
+<Details>
+  <summary>Stockage durable recommandé</summary>
+  Utilisez une table <code>idem_keys(key, result_hash, created_at)</code> indexée par <code>created_at</code> pour la purge. Stockez soit le résultat entier, soit un hash + pointeur vers la ressource.
+</Details>
+
+### Pagination par curseur stable (SQL + API)
+
+```sql
+-- Suppose une clé composite (created_at DESC, id DESC) pour l’ordre
+-- Récupération après un curseur (created_at_c, id_c)
+SELECT id, title, created_at
+FROM posts
+WHERE (created_at, id) < (TIMESTAMPTZ :created_at_c, BIGINT :id_c)
+ORDER BY created_at DESC, id DESC
+LIMIT 20;
+```
+
+```ts
+// Encodage d’un curseur compact {created_at, id} en base64
+function encodeCursor(c: { created_at: string; id: number }) {
+  return Buffer.from(JSON.stringify(c)).toString('base64url')
+}
+function decodeCursor(s?: string | null) {
+  if (!s) return null
+  try { return JSON.parse(Buffer.from(s, 'base64url').toString('utf8')) } catch { return null }
+}
+
+app.get('/posts', async (req, res) => {
+  const cursor = decodeCursor(req.query.cursor as string | undefined)
+  const rows = await db.posts.list({ cursor, limit: 20 })
+  const next = rows.length === 20 ? encodeCursor({ created_at: rows[19].created_at, id: rows[19].id }) : null
+  res.json({ items: rows, next })
+})
+```
+
+<Callout type="warning" title="Ordre total">
+  Pour une pagination stable, combinez un champ d’ordre (ex. <code>created_at</code>) et une clé unique (<code>id</code>) pour obtenir un ordre total et éviter les doublons/manques.
+</Callout>
+
+### OpenAPI 3.1 (extrait)
+
+```yaml
+openapi: 3.1.0
+info: { title: Mini API, version: 1.0.0 }
+paths:
+  /users:
+    post:
+      summary: Créer un utilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { schema: { type: string }, description: URL de la ressource }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { id: { type: integer } }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /users/{id}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/User' } }
+components:
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        correlationId: { type: string }
+  responses:
+    Conflict:
+      description: Conflit métier
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+```
+
+## Quiz rapide
+
+<Quiz
+  question="Quelle réponse renvoyer si le client PATCH sans envoyer If‑Match sur une ressource protégée par ETag ?"
+  choices={[
+    "200 OK",
+    "304 Not Modified",
+    "428 Precondition Required",
+    "409 Conflict"
+  ]}
+  answerIndex={2}
+  explanation="Sans précondition, on répond 428 Precondition Required pour imposer If‑Match et éviter les écrasements."
+/>
+
+<Quiz
+  question="Quel curseur garantit une pagination stable sur posts triés par created_at DESC ?"
+  choices={[
+    "page=2",
+    "cursor = horodatage uniquement",
+    "cursor = {created_at, id} encodé",
+    "offset=20"
+  ]}
+  answerIndex={2}
+  explanation="Un ordre total nécessite un tiebreaker unique (id). Le couple {created_at, id} évite doublons et trous lors des insertions concurrentes."
+/>

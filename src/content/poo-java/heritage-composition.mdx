@@ -1,0 +1,36 @@
+# Héritage, interfaces et composition
+
+Passer par `extends` pour partager du code est tentant : on écrit moins et l’on bénéficie de la structure offerte par la classe parente. Pourtant, l’héritage met en place un contrat rigide. Si la relation « est‑un » se fissure, toute la hiérarchie devient fragile. Cette section s’attache à montrer quand l’héritage reste pertinent (par exemple pour spécialiser une collection déjà prévue par le JDK) et, surtout, comment la composition peut souvent offrir un couplage plus souple. Nous construisons pas à pas une hiérarchie de moyens de paiement pour illustrer les compromis : classes abstraites pour le code commun, composition d’objets stratégiques pour les règles métier qui évoluent souvent.
+
+## Interfaces fonctionnelles et mixins légers
+
+Java 8 a rendu les interfaces beaucoup plus expressives grâce aux méthodes par défaut. On peut désormais capturer des comportements transverses sous forme de mixins réutilisables. Dans les exemples ci-dessous, nous encapsulons une logique de retry générique qui peut se greffer sur plusieurs services sans multiplier les classes abstraites.
+
+```java
+public interface Retriable {
+    int maxAttempts();
+
+    default <T> T retry(Supplier<T> supplier) {
+        int attempts = 0;
+        while (true) {
+            try {
+                return supplier.get();
+            } catch (TransientException e) {
+                if (++attempts >= maxAttempts()) throw e;
+                Thread.sleep(Duration.ofMillis(100));
+            }
+        }
+    }
+}
+```
+
+Une classe métier peut composer plusieurs interfaces (`Retriable`, `Auditable`, etc.) sans multiplier les super classes.
+
+## Patterns : State, Strategy, Template Method
+
+Une fois l’arsenal interfaces/composition maîtrisé, les patrons de conception retrouvent leur sens. Nous revisitons `State` en transformant un automate de gestion de commandes : au lieu d’un `switch` tentaculaire, chaque état devient un objet autonome plus facile à tester. Le patron `Strategy` est mis en œuvre sur un moteur d’ordonnancement où l’on injecte la politique de priorisation. Enfin, `Template Method` nous sert à factoriser la logique d’import de fichiers tout en laissant chaque format définir ses particularités. L’objectif n’est pas de réciter le GoF mais de comprendre comment ces patrons s’appuient sur les fonctionnalités modernes du langage.
+
+### Atelier
+
+- Refactorez une hiérarchie `Vehicle -> Car/Truck` pour remplacer les `instanceof` par une double distribution (`Visitor`).
+- Concevez une bibliothèque `Pipeline` qui compose plusieurs stratégies de validation.

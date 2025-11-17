@@ -1,0 +1,77 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+
+# Bases de données & SQL — Introduction
+
+Ce cours vous accompagne de l’idée “j’ai des données à organiser” jusqu’aux requêtes qui répondent à des questions concrètes. Plutôt que d’empiler de la syntaxe, on installe un modèle mental: des tables bien pensées, des liens explicites, et des requêtes lisibles qui se mesurent et s’améliorent au besoin.
+
+Contexte pédagogique: ce module correspond au niveau L2 (Valrose — UCA) et prépare aux projets où des choix de modélisation et des requêtes robustes sont requis.
+
+# Premiers pas: poser une question à la base
+
+Une requête `SELECT` répond à quatre questions: quelles colonnes, quelles lignes, dans quel ordre, et combien. Par exemple, afficher les 5 derniers utilisateurs par identifiant:
+
+```sql
+select id, name
+from users
+where id >= 1
+order by id desc
+limit 5;
+```
+
+Le moteur suit un ordre logique (`FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT`). Retenez que `WHERE` filtre avant le `SELECT` et ne voit pas ses alias; `ORDER BY`, si.
+
+# Tisser des liens: les jointures
+
+Relier des tables via des clés (primaires/étrangères) permet de reconstruire l’information dispersée. Un `INNER JOIN` ne garde que les correspondances; un `LEFT JOIN` conserve toutes les lignes de gauche, complétées par des `NULL` en cas d’absence.
+
+```sql
+select u.name, o.amount
+from users u
+left join orders o on o.user_id = u.id;
+```
+
+Pensez à la cardinalité: une relation 1→N multiplie les lignes. Si vous agrégerez ensuite, placez le `GROUP BY` après la jointure et vérifiez vos totaux.
+
+# Résumer: agrégations par groupe
+
+`GROUP BY` forme des groupes; les fonctions `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` calculent des résumés. `HAVING` filtre les groupes déjà calculés, `WHERE` filtre les lignes en amont.
+
+```sql
+select user_id, sum(amount) as total
+from orders
+group by user_id
+having total > 50;
+```
+
+# Mini‑atelier guidé (10 minutes)
+
+1) Créez une table `orders(user_id, amount)` et insérez quelques lignes.
+2) Affichez les utilisateurs et leur total de commandes (0 si aucune): essayez `LEFT JOIN` avec `COALESCE`.
+3) Tirez le top‑3 des utilisateurs par `total`.
+
+<EditorPlayground
+  language="sql"
+  initialCode={`-- Données jouet
+create table if not exists users(id int, name text);
+create table if not exists orders(id int, user_id int, amount real);
+insert into users values (1,'Alice'),(2,'Bob'),(3,'Charlie');
+insert into orders values (1,1,100.0),(2,1,50.0),(3,2,200.0);
+
+-- À vous: total par utilisateur (0 si aucune commande)
+-- Indice: LEFT JOIN + COALESCE
+select u.name, coalesce(sum(o.amount), 0) as total
+from users u
+left join orders o on o.user_id = u.id
+group by u.name
+order by total desc
+limit 3;`}
+/>
+
+# Modéliser d’abord, optimiser ensuite
+
+La normalisation évite la redondance (et les anomalies de mise à jour). Indexer les colonnes filtrées et jointes accélère les requêtes critiques. Les transactions (ACID) regroupent plusieurs opérations en une unité cohérente.
+
+<Callout type="info" title="Règles pratiques">
+  Commencez par un schéma simple, écrivez des requêtes lisibles et mesurables, puis indexez là où les profils d’usage le justifient. Documentez vos choix.
+</Callout>

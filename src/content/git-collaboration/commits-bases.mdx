@@ -1,0 +1,39 @@
+# Commits en pratique
+
+Un commit est un lot cohérent de changements accompagné d’un message. On ne cherche pas la perfection; on vise la clarté. Travaillez en petits pas: moins de risques, plus de compréhension en revue, des retours ciblés.
+
+## Construire un bon commit
+
+1) Sélectionnez précisément ce qui doit y figurer:
+
+```bash
+git add -p                 # ajoutez hunk par hunk, en relisant
+git diff --staged          # vue finale avant d'enregistrer
+```
+
+2) Écrivez un message informatif. Une forme classique: “type: sujet court”, puis un paragraphe (optionnel) expliquant le pourquoi.
+
+Exemple:
+
+```text
+fix: empêcher clics multiples sur bouton
+
+Ajoute un verrou côté composant pour ignorer les clics tant que la promesse n'est pas résolue. Réduit les incohérences d'état signalées dans #123.
+```
+
+3) Relisez après coup avec `git log --oneline` et `git show`. Ce petit rituel évite des oublis grossiers.
+
+## Réparer le dernier commit (sans casser l’histoire)
+
+Si vous avez oublié un fichier ou fait une coquille, “amendez” le dernier commit tant qu’il n’est pas poussé:
+
+```bash
+git add fichier_oublié
+git commit --amend -m "feat: ajout du bouton primaire"
+```
+
+Le hash change; évitez d’amender une histoire déjà partagée.
+
+## Exercice guidé (10 minutes)
+
+Créez un dépôt, écrivez un petit programme, faites trois commits petits et lisibles, puis corrigez une faute via `--amend`. Enfin, simulez un retour en arrière avec `git revert` sur le 2ᵉ commit.

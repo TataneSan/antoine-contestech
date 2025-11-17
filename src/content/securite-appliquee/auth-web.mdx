@@ -1,0 +1,215 @@
+import { Callout } from '@/components/Callout'
+import { AuthSecurityShowcase } from '@/components/AuthSecurityShowcase'
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Authentification Web: modèles, menaces, pratiques sûres
+
+Cette page refonde entièrement le sujet « Auth Web » avec un fil conducteur clair: choisir le bon modèle d’auth, comprendre les menaces et appliquer des défenses concrètes, testables et reproductibles.
+
+## Panorama rapide
+
+- Modèles: sessions côté serveur (cookies) vs jetons porteurs (JWT/OAuth).
+- Risques majeurs: XSS, CSRF, fixation/vol de session, fuites d’URL, CORS mal configuré.
+- Défenses clés: cookies `HttpOnly+Secure+SameSite`, CSRF token, CSP stricte, PKCE, scopes minimaux, rotations et TTL courts.
+
+## Sessions côté serveur (cookies)
+
+Les sessions stockent l’état côté serveur (base/Redis). Le navigateur ne garde qu’un identifiant opaque. C’est le choix par défaut pour les apps web classiques (même site).
+
+### Exemple minimal (Node/Express)
+
+```js
+import express from 'express'
+import session from 'express-session'
+import crypto from 'crypto'
+
+const app = express()
+app.use(express.json())
+
+app.use(session({
+  name: 'sid',
+  secret: process.env.SESSION_SECRET!,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: true,            // HTTPS obligatoire en prod
+    sameSite: 'lax',         // réduit le CSRF par défaut
+    maxAge: 15 * 60 * 1000,  // 15 min
+  }
+}))
+
+app.post('/login', (req, res) => {
+  const { email, password } = req.body
+  const ok = checkPassword(email, password) // à implémenter
+  if (!ok) return res.status(401).end()
+  // Anti‑fixation: nouvelle session après auth
+  req.session.regenerate(err => {
+    if (err) return res.status(500).end()
+    req.session.userId = lookupUserId(email)
+    res.json({ ok: true })
+  })
+})
+
+app.post('/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.clearCookie('sid', { path: '/' })
+    res.status(204).end()
+  })
+})
+```
+
+### Diagramme: login avec session
+
+<SequenceDiagram
+  lanes={["Client", "Serveur", "Store session"]}
+  messages={[
+    { from: 'Client', to: 'Serveur', label: 'POST /login (email, pwd)', color: 'blue' },
+    { from: 'Serveur', to: 'Store session', label: 'Créer session (id→userId)', color: 'emerald' },
+    { from: 'Serveur', to: 'Client', label: 'Set-Cookie sid=...; HttpOnly; Secure; SameSite' },
+    { from: 'Client', to: 'Serveur', label: 'GET /me (cookie sid)' },
+    { from: 'Serveur', to: 'Client', label: '200 { user }' },
+  ]}
+/>
+
+<Callout type="info" title="CSRF sur sessions">
+Ajoutez un jeton synchronisé (double‑submit ou session‑bound) pour chaque action d’état: incluez‑le en header personnalisé (ex: `X-CSRF-Token`) et refusez les requêtes cross‑site sans ce jeton.
+</Callout>
+
+## Jetons porteurs (JWT) et APIs
+
+Les JWT encapsulent des réclamations signées. À privilégier pour exposition API, micro‑services, et intégrations OAuth/OIDC. Sur un front web, évitez le stockage persistant accessible au JS (localStorage) — préférez un BFF (backend‑for‑frontend) avec cookies `HttpOnly` ou des jetons gardés en mémoire et renouvelés souvent.
+
+### Vérification d’un JWT (Python)
+
+```python
+import jwt, time
+
+SECRET = 'change-me'
+
+token = jwt.encode({
+  'sub': '123',
+  'iss': 'https://idp.example',
+  'aud': 'api://my-service',
+  'iat': int(time.time()),
+  'exp': int(time.time()) + 900
+}, SECRET, algorithm='HS256')
+
+try:
+  claims = jwt.decode(
+    token,
+    SECRET,
+    algorithms=['HS256'],
+    audience='api://my-service',
+    issuer='https://idp.example'
+  )
+  print('OK', claims['sub'])
+except jwt.ExpiredSignatureError:
+  print('expiré')
+except Exception as e:
+  print('refusé:', e)
+```
+
+ 
+
+<Callout type="warning" title="Rotation et rafraîchissement">
+Access tokens courts (5–15 min). Rafraîchissez avec rotation des refresh tokens (une seule utilisation), détection d’anomalies et liste de révocation.
+</Callout>
+
+### Démo interactive
+
+<AuthSecurityShowcase />
+
+## Menaces et contre‑mesures
+
+- XSS: la compromission JS permet l’exfiltration de jetons/cookies. Défenses: éviter les sinks (`innerHTML`), échapper systématiquement, CSP stricte, Trusted Types, audits.
+- CSRF: pour cookies non SameSite=None ou flux cross‑site, exigez jeton CSRF et vérifiez `Origin/Referer` pour mutations.
+- Fixation/vol de session: régénérez l’ID au login, TTL court, Secure+HttpOnly, surveillance d’IP/UA optionnelle.
+- Fuites d’URL: ne mettez jamais de secrets dans la query; si OAuth, utilisez code+PKCE plutôt que `implicit`.
+
+## OAuth 2.1 / OpenID Connect (PKCE)
+### Diagramme: Authorization Code + PKCE
+
+<SequenceDiagram
+  lanes={["SPA/Mobile", "Serveur d’autorisation", "API"]}
+  messages={[
+    { from: 'SPA/Mobile', to: 'Serveur d’autorisation', label: 'AuthZ request (code_challenge)', color: 'blue' },
+    { from: 'Serveur d’autorisation', to: 'SPA/Mobile', label: 'Consent + code (redirect)' },
+    { from: 'SPA/Mobile', to: 'Serveur d’autorisation', label: 'Token (code_verifier)', color: 'emerald' },
+    { from: 'Serveur d’autorisation', to: 'SPA/Mobile', label: 'Access token (courte durée)' },
+    { from: 'SPA/Mobile', to: 'API', label: 'GET /me (Authorization: Bearer)', color: 'violet' },
+    { from: 'API', to: 'SPA/Mobile', label: '200 { user }' },
+  ]}
+/>
+Le flux Authorization Code avec PKCE est la base moderne pour apps SPA/mobile et serveurs web. Il évite l’exposition directe d’un token dans l’URL.
+
+
+
+<Callout type="info" title="Points de contrôle OIDC">
+- Validez `state` (anti‑CSRF) et `nonce` (anti‑replay ID token).
+- Vérifiez `iss`, `aud`, `exp`, `nbf` et la signature (JWKS `kid`).
+- Bloquez les redirections hors allowlist stricte; refuser les wildcards.
+</Callout>
+
+## CORS, pré‑vol et cookies
+
+Comprendre la pré‑vérification évite des ouvertures inutiles.
+
+
+
+Exemple côté serveur (Express) avec cookies cross‑site contrôlés:
+
+```js
+import cors from 'cors'
+
+app.use(cors({
+  origin: (origin, cb) => {
+    const allowed = ['https://app.example']
+    cb(null, allowed.includes(origin ?? ''))
+  },
+  credentials: true,
+  methods: ['GET','POST','DELETE'],
+  allowedHeaders: ['Content-Type','X-CSRF-Token']
+}))
+```
+
+<Callout type="warning" title="Piège classique">
+`credentials:true` interdit `Access-Control-Allow-Origin: *`. Répondez avec l’origine exacte et ajoutez `Vary: Origin`.
+</Callout>
+
+## CSP pour pages d’auth
+
+Visez l’absence d’inline et des nonces/hashes. Exemple d’en‑tête compact:
+
+```
+Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-__NONCE__' 'strict-dynamic'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'
+```
+
+Astuce: générez un nonce par requête et appliquez‑le aux scripts nécessaires; empêchez l’embed avec `frame-ancestors`.
+
+## Checklist de déploiement
+
+- Cookies: `HttpOnly`, `Secure`, `SameSite=Lax` (ou `None` + HTTPS pour cross‑site).
+- Sessions: régénération post‑login, TTL court, invalidation complète au logout.
+- Jetons: durées courtes, rotation des refresh, audience/issuer stricts, scopes minimaux.
+- CSRF: jetons obligatoires pour mutations, vérification `Origin/Referer`.
+- Sécurité front: CSP stricte, Trusted Types, aucun secret dans l’URL, pas de stockage persistant des tokens.
+- Observabilité: journaux d’auth, détection d’échecs répétés, alertes et revocations.
+
+<Callout type="warning" title="Erreurs fréquentes à éviter">
+  <ul>
+    <li>Stocker des tokens persistants dans <code>localStorage</code> sans BFF → sensibles au XSS.</li>
+    <li>Oublier <code>SameSite</code> sur les cookies → surface CSRF inutile.</li>
+    <li>Accepter tous les <code>Origin</code> en CORS avec <code>credentials:true</code> → fuite de données.</li>
+    <li>Négliger la rotation/TTL des tokens → fenêtre d’attaque élargie.</li>
+  </ul>
+</Callout>
+
+## Quiz éclair
+
+<Quiz
+  question="Quel attribut empêche l’accès JavaScript à un cookie de session ?"
+  choices={["Secure", "HttpOnly", "Max-Age"]}
+  answerIndex={1}
+  explanation="HttpOnly empêche l’accès via JavaScript, ce qui réduit l’impact d’un XSS."
+/>

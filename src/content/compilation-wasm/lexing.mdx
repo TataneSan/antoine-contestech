@@ -1,0 +1,140 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+
+# Lexing (analyse lexicale)
+
+À quoi ça sert: découper une chaîne en unités significatives (tokens) pour simplifier le parsing. Comment: règles (regex ou DFA), gestion des espaces/commentaires et résolutions d’ambiguïté (plus long match, ordre des règles).
+
+> Objectifs d’apprentissage
+>
+> - Écrire des règles de tokens et gérer espaces/commentaires.
+> - Gérer priorités/ambiguïtés (plus long match, ordre des règles).
+> - Éviter le backtracking excessive; préférer automates déterministes.
+
+## Tokenizer (regex — expressions arithmétiques)
+
+<EditorPlayground
+  language="python"
+  initialCode={`import re\nTOKS = re.compile(r"\\s*(?:(\\d+)|(.))")\n# retourne une liste de tokens: ('NUM', value) ou ('OP', '+-*/()')\ndef tokenize(s):\n    out=[]\n    for num, other in TOKS.findall(s):\n        if num:\n            out.append(('NUM', int(num)))\n        elif other in '+-*/()':\n            out.append((other, other))\n        else:\n            raise SyntaxError('caractère inattendu: '+other)\n    return out\n\nprint(tokenize('2*(3+4)'))\n`}
+/>
+
+## Exercice : Extension du tokenizer pour identifiants et mots-clés
+
+Étendez le tokenizer pour reconnaître des identifiants (noms de variables/fonctions) et des mots-clés.
+
+### Instructions
+
+1. Modifiez l'expression régulière pour reconnaître :
+   - Des identifiants : suites de lettres et chiffres commençant par une lettre
+   - Des mots-clés : `if`, `else`, `while`, `for`
+2. Ajoutez une étape de reconnaissance des mots-clés après le découpage lexical.
+3. Gérez correctement les majuscules/minuscules.
+
+### Exemple de code
+
+```python
+import re
+
+# Expression régulière étendue
+TOKS = re.compile(r'\s*(?:(\d+)|([a-zA-Z][a-zA-Z0-9]*)|(.))')
+
+# Mots-clés
+KEYWORDS = {'if', 'else', 'while', 'for', 'def', 'return'}
+
+def tokenize(s):
+    out = []
+    for num, ident, other in TOKS.findall(s):
+        if num:
+            out.append(('NUM', int(num)))
+        elif ident:
+            # Vérifier si c'est un mot-clé
+            if ident in KEYWORDS:
+                out.append((ident.upper(), ident))
+            else:
+                out.append(('ID', ident))
+        elif other in '+-*/()=<>!&|{}':
+            out.append((other, other))
+        elif other.strip():  # Ignorer les espaces
+            raise SyntaxError('caractère inattendu: ' + other)
+    return out
+
+# Exemple d'utilisation
+codes = [
+    "x = 5 + 3",
+    "if x > 0 then y = 1",
+    "while i < 10 { i = i + 1 }",
+    "def fib(n) { return fib(n-1) + fib(n-2) }"
+]
+
+for code in codes:
+    print(f"Code: {code}")
+    try:
+        tokens = tokenize(code)
+        print(f"Tokens: {tokens}")
+    except SyntaxError as e:
+        print(f"Erreur: {e}")
+    print()
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`import re
+
+# Expression régulière étendue
+TOKS = re.compile(r'\\s*(?:(\\d+)|([a-zA-Z][a-zA-Z0-9]*)|(.))')
+
+# Mots-clés
+KEYWORDS = {'if', 'else', 'while', 'for', 'def', 'return'}
+
+def tokenize(s):
+    out = []
+    for num, ident, other in TOKS.findall(s):
+        if num:
+            out.append(('NUM', int(num)))
+        elif ident:
+            # Vérifier si c'est un mot-clé
+            if ident in KEYWORDS:
+                out.append((ident.upper(), ident))
+            else:
+                out.append(('ID', ident))
+        elif other in '+-*/()=<>!&|{}':
+            out.append((other, other))
+        elif other.strip():  # Ignorer les espaces
+            raise SyntaxError('caractère inattendu: ' + other)
+    return out
+
+# Exemple d'utilisation
+codes = [
+    "x = 5 + 3",
+    "if x > 0 then y = 1",
+    "while i < 10 { i = i + 1 }",
+    "def fib(n) { return fib(n-1) + fib(n-2) }"
+]
+
+for code in codes:
+    print(f"Code: {code}")
+    try:
+        tokens = tokenize(code)
+        print(f"Tokens: {tokens}")
+    except SyntaxError as e:
+        print(f"Erreur: {e}")
+    print()
+`}
+/>
+
+<Callout type="info" title="Espaces et commentaires">
+  En pratique, on ignore espaces et commentaires au lexing pour simplifier le parsing.
+</Callout>
+
+<Callout type="warning" title="Ambiguïtés">
+  Mot‑clé vs identifiant: privilégier le plus long match et ordonner les règles pour détecter les mots‑clés exacts avant les identifiants génériques.
+</Callout>
+
+## Mini‑quiz
+
+<Quiz
+  question="Quelle stratégie de matching est la plus courante pour les lexers ?"
+  choices={["Premier match", "Plus long match", "Match aléatoire"]}
+  answerIndex={1}
+  explanation="On privilégie le plus long match pour lever les ambiguïtés."
+/>

@@ -1,0 +1,54 @@
+# Modélisation relationnelle
+
+La modélisation relationnelle est un processus essentiel qui permet de traduire un domaine métier en un schéma de base de données robuste, cohérent et évolutif. Cette démarche implique d'identifier les entités et leurs relations, de définir correctement les clés primaires et étrangères, d'appliquer la normalisation jusqu'à la troisième forme normale (3NF) ou la forme normale de Boyce-Codd (BCNF) selon les besoins, et de dénormaliser avec mesure quand les performances de lecture l'exigent.
+
+## Objectifs
+
+L'objectif de la modélisation relationnelle est de partir d'un domaine métier pour aboutir à un schéma de données cohérent et évolutif. Cette approche nécessite d'identifier les entités, leurs attributs, les relations entre entités et leurs cardinalités. Il s'agit ensuite d'appliquer les principes de normalisation jusqu'à la troisième forme normale, voire la forme normale de Boyce-Codd lorsque cela est pertinent pour éviter les anomalies de mise à jour.
+
+## Démarche
+
+La modélisation suit généralement trois étapes principales. Premièrement, recueillez les règles métier et les cas d'usage pour comprendre le domaine. Deuxièmement, créez un diagramme conceptuel qui identifie les entités, les relations et les cardinalités (un-à-un, un-à-plusieurs, plusieurs-à-plusieurs). Troisièmement, effectuez le passage au modèle relationnel en définissant les tables, les clés primaires, les clés étrangères et les éventuelles tables d'association pour les relations plusieurs-à-plusieurs.
+
+<Callout type="info" title="Cardinalités et contraintes">
+  Documentez 1‑1, 1‑N, N‑N, et précisez les contraintes (unicité, non‑null, check). Une relation N‑N devient une table d'association avec PK composite (ou clé synthétique) et deux FKs.
+</Callout>
+
+## Exemples
+
+Voici un exemple simple de modélisation pour un système de blog avec utilisateurs et articles :
+
+```
+-- Utilisateurs et articles de blog
+create table users (
+  id integer primary key,
+  email text unique not null,
+  name text not null
+);
+
+create table posts (
+  id integer primary key,
+  author_id integer not null references users(id),
+  title text not null,
+  body text not null,
+  published_at datetime
+);
+```
+
+Pour modéliser une relation plusieurs-à-plusieurs, comme des tags associés à des articles, on crée une table d'association `post_tags(post_id, tag_id)` avec une clé primaire composite ou une clé synthétique, et deux clés étrangères vers les tables concernées.
+
+## Normalisation (rappel)
+
+La normalisation vise à éliminer les redondances et les anomalies de mise à jour. La première forme normale (1NF) exige que toutes les valeurs soient atomiques, sans listes imbriquées dans les colonnes. La deuxième forme normale (2NF) élimine les dépendances partielles vis-à-vis d'une clé primaire composite. La troisième forme normale (3NF) supprime les dépendances transitives, où un attribut non-clé dépend d'un autre attribut non-clé plutôt que directement de la clé primaire.
+
+## Compromis
+
+Bien que la normalisation soit généralement souhaitable, il existe des cas où une dénormalisation contrôlée améliore les performances de lecture. Cette approche peut inclure l'utilisation de caches, de vues matérialisées, ou de colonnes calculées. Toute dénormalisation doit être mesurée, justifiée par des benchmarks réels, et documentée pour faciliter la maintenance future.
+
+<Callout type="warning" title="Pièges fréquents">
+  <ul>
+    <li>Colonnes multi‑valeurs (listes JSON) là où une table associée est nécessaire.</li>
+    <li>Absence de contraintes FK → intégrité référentielle brisée.</li>
+    <li>Clés naturelles instables (email) → préférez une clé synthétique et contrainte d'unicité sur la naturelle.</li>
+  </ul>
+</Callout>

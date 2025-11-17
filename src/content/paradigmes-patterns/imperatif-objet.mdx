@@ -1,0 +1,162 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Impératif et objet
+
+État et contrôle de flux; encapsulation, héritage, composition; SOLID (aperçu).
+
+> Objectifs d’apprentissage
+>
+> - Distinguer encapsulation, héritage, composition; préférer la composition pour limiter le couplage.
+> - Appliquer SRP/OCP à petite échelle (fonctions/classes focalisées, extensions sans modifications risquées).
+> - Expliquer l’impact des états partagés et des effets de bord sur la testabilité.
+
+## Exemple OO simple (Python)
+
+<EditorPlayground
+  language="python"
+  initialCode={`class Compte:
+    def __init__(self, solde=0):
+        self.solde = solde
+    def deposer(self, s):
+        self.solde += s
+    def retirer(self, s):
+        if s>self.solde: raise ValueError('fonds insuffisants')
+        self.solde -= s
+
+c = Compte(100)
+c.deposer(50)
+try:
+    c.retirer(200)
+except Exception as e:
+    print('Erreur:', e)
+print('solde=', c.solde)
+`}
+/>
+
+Principes: encapsulation (état privé via conventions), invariants (solde ≥ 0), et méthodes cohérentes.
+
+<Callout type="warning" title="Héritage vs composition">
+  Préférer la composition (« a un ») à l’héritage (« est un ») pour partager des comportements sans créer de hiérarchies fragiles. L’héritage pour des relations d’is‑a claires et stables.
+</Callout>
+
+## Pièges fréquents
+
+- Constructeurs lourds avec I/O; préférer injection de dépendances et adapters.
+- États globaux cachés (singletons mal maîtrisés) → tests fragiles.
+- Méthodes trop longues: extraire des fonctions privées et documenter invariants.
+
+## Mini‑quiz
+
+<Quiz
+  question="Laquelle favorise le faible couplage ?"
+  choices={["Héritage systématique", "Composition et interfaces explicites", "États globaux partagés"]}
+  answerIndex={1}
+  explanation="La composition et des interfaces claires limitent le couplage."
+/>
+
+## Exercice : Hiérarchie de formes géométriques
+
+Implémentez une hiérarchie de classes pour des formes géométriques en utilisant l'héritage et le polymorphisme.
+
+### Instructions
+
+1. Créez une classe de base abstraite `Forme` avec une méthode abstraite `aire()`.
+2. Créez des classes dérivées `Rectangle`, `Cercle`, et `Triangle` qui implémentent la méthode `aire()`.
+3. Ajoutez une méthode `description()` dans la classe de base qui retourne une description de la forme.
+4. Utilisez le polymorphisme pour stocker différentes formes dans une liste et calculer leurs aires.
+
+### Exemple de code
+
+```python
+from abc import ABC, abstractmethod
+import math
+
+class Forme(ABC):
+    @abstractmethod
+    def aire(self):
+        pass
+    
+    def description(self):
+        return f"Cette forme a une aire de {self.aire()} unités carrées."
+
+class Rectangle(Forme):
+    def __init__(self, largeur, hauteur):
+        self.largeur = largeur
+        self.hauteur = hauteur
+    
+    def aire(self):
+        return self.largeur * self.hauteur
+
+class Cercle(Forme):
+    def __init__(self, rayon):
+        self.rayon = rayon
+    
+    def aire(self):
+        return math.pi * self.rayon ** 2
+
+class Triangle(Forme):
+    def __init__(self, base, hauteur):
+        self.base = base
+        self.hauteur = hauteur
+    
+    def aire(self):
+        return 0.5 * self.base * self.hauteur
+
+# Utilisation
+formes = [
+    Rectangle(3, 4),
+    Cercle(5),
+    Triangle(6, 8)
+]
+
+for forme in formes:
+    print(forme.description())
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`from abc import ABC, abstractmethod
+import math
+
+class Forme(ABC):
+    @abstractmethod
+    def aire(self):
+        pass
+    
+    def description(self):
+        return f"Cette forme a une aire de {self.aire()} unités carrées."
+
+class Rectangle(Forme):
+    def __init__(self, largeur, hauteur):
+        self.largeur = largeur
+        self.hauteur = hauteur
+    
+    def aire(self):
+        return self.largeur * self.hauteur
+
+class Cercle(Forme):
+    def __init__(self, rayon):
+        self.rayon = rayon
+    
+    def aire(self):
+        return math.pi * self.rayon ** 2
+
+class Triangle(Forme):
+    def __init__(self, base, hauteur):
+        self.base = base
+        self.hauteur = hauteur
+    
+    def aire(self):
+        return 0.5 * self.base * self.hauteur
+
+# Utilisation
+formes = [
+    Rectangle(3, 4),
+    Cercle(5),
+    Triangle(6, 8)
+]
+
+for forme in formes:
+    print(forme.description())
+`}
+/>

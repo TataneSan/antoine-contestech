@@ -1,0 +1,137 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+import { StepRail } from '@/components/StepRail'
+
+# SELECT
+
+SELECT sert à « poser une question » au moteur: quelles colonnes (projection), quelles lignes (filtre), dans quel ordre (tri) et combien (limite). Au‑delà de la syntaxe, comprendre l’ordre logique d’évaluation et le traitement des NULL permet d’écrire des requêtes correctes et performantes.
+
+## Pourquoi et comment
+
+- Ordre logique d’exécution: `FROM` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY` → `LIMIT`. Retenez que `WHERE` ne voit pas les alias du `SELECT` (qui arrivent plus tard), mais `ORDER BY` oui.
+ 
+<StepRail
+  steps={[
+    { title: 'FROM', caption: 'Sources et jointures' },
+    { title: 'WHERE', caption: 'Filtrer les lignes (pas les alias)' },
+    { title: 'GROUP BY', caption: 'Former des groupes' },
+    { title: 'HAVING', caption: 'Filtrer après agrégat' },
+    { title: 'SELECT', caption: 'Projeter, aliaser' },
+    { title: 'ORDER BY', caption: 'Trier (voit les alias)' },
+    { title: 'LIMIT', caption: 'Limiter le résultat' },
+  ]}
+  active={0}
+/>
+- NULL et comparaisons: `NULL` n’est pas égal à `NULL` et `=` avec `NULL` retourne inconnu; utilisez `IS NULL`/`IS NOT NULL`. `COUNT(col)` ignore `NULL`, alors que `COUNT(*)` compte toutes les lignes.
+- Tri et collation: `ORDER BY` dépend de la collation (sensible/insensible à la casse, accents). Soyez explicite si nécessaire.
+- Pagination: `LIMIT/OFFSET` est simple mais coûteux pour de grands offsets (scan et saut). Préférez la pagination par curseur/clé (keyset pagination) avec un prédicat `WHERE col > dernière_valeur`.
+- Sous‑requêtes vs JOIN: une sous‑requête corrélée est lue conceptuellement pour chaque ligne; un `JOIN` exprime la relation directement. Préférez l’écriture la plus claire, puis mesurez.
+
+```sql
+select id, name from users where id >= 1 order by id desc limit 5;
+```
+
+Colonnes calculées et alias:
+
+```sql
+select id, upper(name) as NAME_UPPER from users;
+```
+
+<Callout type="info" title="Astuce lisibilité">
+  Donnez des alias explicites aux expressions et utilisez un style cohérent pour les noms. `order by NAME_UPPER` est permis car `ORDER BY` voit les alias du `SELECT`.
+</Callout>
+
+SARGability: écrivez vos prédicats pour qu’ils exploitent les index. Évitez d’envelopper la colonne indexée dans une fonction côté gauche du comparateur (`where date(ts)=...` bloque l’index). Préférez des bornes (`ts >= ... and ts < ...`). Harmonisez les types pour éviter des casts implicites qui empêchent le moteur d’utiliser l’index.
+
+La pagination par curseur évite les grands sauts coûteux d’`OFFSET`. Gardez un ordre strict et pagez par comparaison sur la dernière valeur vue.
+
+```sql
+-- Keyset pagination: page suivante après (last_id, last_created_at)
+select id, created_at, name
+from users
+where (created_at, id) > (?, ?)
+order by created_at, id
+limit 20;
+```
+
+## Playground
+
+<EditorPlayground
+  language="sql"
+  initialCode={`-- Essayez des filtres et tris
+select id, name from users where id > 0 order by name;`}
+/>
+
+## Exercice : Sous-requêtes dans SELECT
+
+Créez une requête qui affiche pour chaque utilisateur son nom et le nombre total de commandes qu'il a passées, en utilisant une sous-requête dans la clause SELECT.
+
+### Instructions
+
+1. Supposez que vous avez deux tables :
+   - `users(id, name)`
+   - `orders(id, user_id, amount)`
+2. Utilisez une sous-requête dans la clause SELECT pour compter le nombre de commandes pour chaque utilisateur.
+3. La sous-requête doit compter les commandes de l'utilisateur courant dans la boucle principale.
+
+### Exemple de requête
+
+```sql
+-- Création des tables de démonstration
+create table users(id int, name text);
+create table orders(id int, user_id int, amount real);
+
+-- Insertion de données
+insert into users values (1, 'Alice'), (2, 'Bob'), (3, 'Charlie');
+insert into orders values (1, 1, 100.0), (2, 1, 50.0), (3, 2, 200.0);
+
+-- Requête avec sous-requête dans SELECT
+select 
+    name,
+    (select count(*) from orders where user_id = users.id) as order_count
+from users;
+```
+
+<EditorPlayground
+  language="sql"
+  initialCode={`-- Création des tables de démonstration
+create table users(id int, name text);
+create table orders(id int, user_id int, amount real);
+
+-- Insertion de données
+insert into users values (1, 'Alice'), (2, 'Bob'), (3, 'Charlie');
+insert into orders values (1, 1, 100.0), (2, 1, 50.0), (3, 2, 200.0);
+
+-- Requête avec sous-requête dans SELECT
+select 
+    name,
+    (select count(*) from orders where user_id = users.id) as order_count
+from users;`}
+/>
+
+## À retenir
+
+<Callout type="success" title="SELECT en bref">
+  <ul>
+    <li>Ordre logique: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT.</li>
+    <li>Utiliser des alias explicites pour la lisibilité.</li>
+  </ul>
+</Callout>
+
+<Callout type="warning" title="Pièges fréquents">
+  <ul>
+    <li>Utiliser <code>= NULL</code> au lieu de <code>IS NULL</code>.</li>
+    <li>Référencer un alias du SELECT dans WHERE (non visible à ce stade).</li>
+    <li>Paginer avec un grand OFFSET sans index de tri adéquat.</li>
+  </ul>
+</Callout>
+
+## Quiz
+
+<Quiz
+  question="Que renvoie SELECT COUNT(name) FROM users WHERE id > 0 ?"
+  choices={["La somme des id", "Le nombre de lignes avec id>0 et name non NULL", "Le nombre de noms distincts"]}
+  answerIndex={1}
+  explanation="COUNT(name) compte les lignes dont name n'est pas NULL (avec le filtre WHERE)."
+/> 

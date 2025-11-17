@@ -1,0 +1,85 @@
+# Vaλisp 4 : Lire, analyser et évaluer
+
+Nous avons des valeurs, un environnement et un ramasse-miettes. Il reste à transformer du texte en s‑expressions puis à les évaluer. Cette étape assemble toutes les briques : tokenizer, parseur récursif, cœur de l’interpréteur.
+
+## 1. Tokeniser une entrée Lisp
+
+Le tokenizer lit une chaîne et produit une séquence de tokens (`(`, `)`, symboles, nombres, chaînes). Nous utilisons les fonctions standard (`isspace`, `isdigit`) pour reconnaître les catégories et nous convertissons les nombres avec `strtod`.
+
+```c
+typedef enum {
+    TOK_LPAREN,
+    TOK_RPAREN,
+    TOK_SYMBOL,
+    TOK_NUMBER,
+    TOK_STRING,
+    TOK_EOF
+} TokenKind;
+```
+
+Un objet `Lexer` maintient la position courante. Il saute les espaces, reconnaît les commentaires commençant par `;` et retourne un token à la demande.
+
+## 2. Parser récursivement
+
+Le parseur récursif descend en fonction du token courant :
+
+- si c’est un `TOK_LPAREN`, il consomme les expressions jusqu’au `TOK_RPAREN` pour construire une liste ;
+- si c’est un nombre, il crée une valeur numérique ;
+- sinon il crée un symbole.
+
+```c
+TaggedValue parse_expr(Lexer *lex, Arena *arena) {
+    Token tok = lexer_next(lex);
+    switch (tok.kind) {
+        case TOK_NUMBER:
+            return wrap_int((long)tok.number);
+        case TOK_SYMBOL:
+            return wrap_symbol(intern(tok.symbol));
+        case TOK_LPAREN:
+            return parse_list(lex, arena);
+        default:
+            fprintf(stderr, "Token inattendu\n");
+            exit(EXIT_FAILURE);
+    }
+}
+```
+
+`parse_list` construit les cellules `cons` en chaîne. Nous nous assurons que le GC surveille les allocations durant le parsing.
+
+## 3. Évaluer les expressions
+
+La fonction `eval` reçoit une expression et un environnement. Elle gère d’abord les formes spéciales (`quote`, `if`, `define`, `lambda`) avant de traiter les appels de fonction génériques : on évalue l’opérateur, on évalue chaque argument, puis on applique. L’application distingue les fonctions natives (implémentées en C, par exemple `+`, `car`, `cdr`) et les closures utilisateur qui capturent l’environnement lexical.
+
+```c
+TaggedValue eval(TaggedValue expr, Env *env, Arena *arena) {
+    if (is_symbol(expr)) {
+        return env_lookup(env, expr);
+    }
+    if (is_cons(expr)) {
+        TaggedValue op = eval(car(expr), env, arena);
+        TaggedValue args = eval_list(cdr(expr), env, arena);
+        return apply(op, args, arena);
+    }
+    return expr;
+}
+```
+
+Nous terminons le chapitre par la construction d’un REPL : lire une ligne, parser, évaluer, imprimer. L’interpréteur peut désormais exécuter des programmes simples :
+
+```
+(define fact
+  (lambda (n)
+    (if (= n 0)
+        1
+        (* n (fact (- n 1))))))
+
+(fact 6)
+```
+
+## Atelier
+
+1. Ajoutez les primitives arithmétiques `-`, `*`, `/` et les comparateurs `=`, `<`, `>`.
+2. Implémentez l’opérateur `let` : il crée un environnement temporaire, évalue les bindings puis le corps.
+3. Introduisez la gestion des chaînes (`"texte"`) en les stockant comme des symboles internés distincts.
+
+Vaλisp sait maintenant lire et exécuter des fragments de Lisp. Le dernier chapitre polira l’ensemble : finitions, interface utilisateur et ouvertures.

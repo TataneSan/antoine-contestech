@@ -1,0 +1,23 @@
+# Ressources — Réseaux & Web
+
+Pourquoi ces liens: apprendre à diagnostiquer, mesurer et sécuriser des échanges réseau. Comment s’en servir: reproduire des scénarios (curl, DevTools), lire les RFCs ciblées, et tenir un carnet d’observations.
+
+## Références
+
+- HTTP (MDN): https://developer.mozilla.org/fr/docs/Web/HTTP
+- RFC HTTP/1.1 (7230–7235), HTTP/2 (7540), HTTP/3 (RFC 9114).
+- DNS (RFC 1034/1035), QUIC (RFC 9000).
+
+## Outils
+
+- curl et httpie pour tester rapidement des requêtes.
+- Wireshark pour inspecter les paquets.
+- DevTools réseau (Chrome/Firefox) pour timings et en‑têtes.
+
+Astuce: capturez un échange TLS/HTTP et identifiez version (ALPN), négociation, cache et en‑têtes de sécurité.
+
+## Bonnes pratiques
+
+- Utiliser TLS par défaut (HTTPS), HSTS sur production.
+- Caching côté client: Cache-Control/ETag bien configurés.
+- Sécurité: CSP, X-Frame-Options, SameSite cookies.

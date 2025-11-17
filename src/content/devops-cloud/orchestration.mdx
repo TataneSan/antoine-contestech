@@ -1,0 +1,68 @@
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+import { StepRail } from '@/components/StepRail'
+
+# Orchestration
+
+Orchestrer, c’est déclarer l’état désiré d’un ensemble de conteneurs et laisser un planificateur le maintenir. Kubernetes introduit des pods, des déploiements, des services et des ingress qui séparent clairement le cycle de vie, l’exposition réseau et l’équilibrage. Les sondes de liveness et readiness guident les redémarrages et les bascules sans perturber les utilisateurs.
+
+On déploie progressivement, on sonde la santé des services et on limite les blast radius par des quotas et des politiques réseau. La simplicité de la spec prime: des manifests lisibles, versionnés et testés comme du code. Les mises à jour rolling et canary aident à réduire l’incertitude; la priorisation et l’anti‑affinité évitent les contensions silencieuses.
+
+## Exemple: Deployment + Service (Kubernetes)
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/acme/web:1.2.3
+          ports: [{ containerPort: 8080 }]
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits:   { cpu: "500m", memory: "256Mi" }
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 5 }
+          livenessProbe:  { httpGet: { path: /livez,   port: 8080 }, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector: { app: web }
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+```
+
+## Animations
+
+<StepRail
+  steps={[
+    { title: 'Pods', caption: 'Unité d’exécution (+probes)' },
+    { title: 'Deployments', caption: 'Rolling/Canary; déclaratif' },
+    { title: 'Services', caption: 'IP virtuelle + LB' },
+    { title: 'HPA', caption: 'Autoscaling sur métriques' },
+    { title: 'Ingress', caption: 'Entrée HTTP vers Services' },
+  ]}
+  active={0}
+/>
+
+<SequenceDiagram
+  lanes={["Client", "Ingress", "Service", "Pods"]}
+  messages={[
+    { from: 'Client', to: 'Ingress', label: 'GET /', color: 'blue' },
+    { from: 'Ingress', to: 'Service', label: 'Route vers service web' },
+    { from: 'Service', to: 'Pods', label: 'LB vers un Pod prêt' },
+    { from: 'Pods', to: 'Service', label: '200' },
+    { from: 'Service', to: 'Ingress', label: '200' },
+    { from: 'Ingress', to: 'Client', label: '200' },
+  ]}
+/>

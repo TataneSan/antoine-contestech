@@ -1,0 +1,263 @@
+# Arbres et tas
+
+import { StepRail } from '@/components/StepRail'
+
+Les arbres sont des structures de données hiérarchiques composées de nœuds connectés par des arêtes. Les tas sont une spécialisation des arbres binaires utilisés pour implémenter efficacement les files de priorité.
+
+## Pourquoi des arbres ?
+
+Les arbres permettent des recherches, insertions et suppressions en O(log n) quand ils sont équilibrés. Les arbres de recherche binaires (BST) maintiennent l’ordre; les variantes équilibrées (AVL, rouge‑noir) garantissent la hauteur logarithmique. On les choisit pour des ensembles/dictionnaires ordonnés et des parcours triés.
+
+## Arbres binaires
+
+Un arbre binaire est un arbre où chaque nœud a au plus deux enfants, appelés fils gauche et fils droit.
+
+### Propriétés
+- **Racine** : Nœud initial de l'arbre
+- **Feuille** : Nœud sans enfants
+- **Profondeur** : Nombre d'arêtes de la racine à un nœud
+- **Hauteur** : Profondeur maximale des feuilles
+
+### Représentation de l'arbre
+
+Voici une représentation statique de l'arbre binaire construit par insertions successives :
+
+```
+       50
+      /  \
+     30   70
+    / \
+   20  40
+```
+
+Ce diagramme montre l'arbre final après l'insertion des valeurs 50, 30, 20, 40 et 70 selon les règles d'insertion d'un arbre binaire de recherche.
+
+### Parcours d'arbres
+
+1. **Parcours en profondeur (DFS)** :
+   - Préfixe (racine, gauche, droite)
+   - Infixe (gauche, racine, droite)
+   - Postfixe (gauche, droite, racine)
+
+2. **Parcours en largeur (BFS)** :
+   - Niveau par niveau, de gauche à droite
+
+### Implémentation en Python
+
+```python
+class Noeud:
+    def __init__(self, valeur):
+        self.valeur = valeur
+        self.gauche = None
+        self.droit = None
+
+class ArbreBinaire:
+    def __init__(self):
+        self.racine = None
+    
+    def inserer(self, valeur):
+        if self.racine is None:
+            self.racine = Noeud(valeur)
+        else:
+            self._inserer_recursif(self.racine, valeur)
+    
+    def _inserer_recursif(self, noeud, valeur):
+        if valeur < noeud.valeur:
+            if noeud.gauche is None:
+                noeud.gauche = Noeud(valeur)
+            else:
+                self._inserer_recursif(noeud.gauche, valeur)
+        else:
+            if noeud.droit is None:
+                noeud.droit = Noeud(valeur)
+            else:
+                self._inserer_recursif(noeud.droit, valeur)
+    
+    def parcours_infixe(self, noeud=None):
+        if noeud is None:
+            noeud = self.racine
+        if noeud:
+            self.parcours_infixe(noeud.gauche)
+            print(noeud.valeur, end=' ')
+            self.parcours_infixe(noeud.droit)
+```
+
+## Tas binaires
+
+Un tas binaire est un arbre binaire complet qui satisfait la propriété de tas :
+- **Tas max** : Chaque nœud est plus grand ou égal à ses enfants
+- **Tas min** : Chaque nœud est plus petit ou égal à ses enfants
+
+### Propriétés
+- **Arbre complet** : Tous les niveaux sont remplis sauf éventuellement le dernier
+- **Hauteur** : O(log n) pour n éléments
+- **Représentation** : Souvent implémenté avec un tableau
+
+### Opérations principales
+- **Insérer** : Ajouter un élément et maintenir la propriété de tas
+- **Extraire le min/max** : Retirer l'élément racine et réorganiser
+- **Construire** : Créer un tas à partir d'un ensemble d'éléments
+
+### Animation: insertion dans un tas min
+
+<StepRail
+  steps={[
+    { title: 'Append', caption: 'Insérer en fin de tableau (dernier niveau)' },
+    { title: 'Heapify up', caption: 'Tant que parent > élément : swap' },
+    { title: 'Arrêt', caption: 'À la racine ou parent ≤ élément' },
+  ]}
+  active={0}
+/>
+
+<Callout type="info" title="Représentation en tableau">
+  Pour un tas stocké dans un tableau indexé à partir de 0: parent(i)=(i-1)//2, gauche(i)=2i+1, droit(i)=2i+2. Cette représentation compacte exploite la complétude de l’arbre.
+</Callout>
+
+## Complexités (rappel)
+
+- BST équilibré: recherche/insert/supprimer O(log n); parcours trié en O(n).
+- Tas: insert O(log n), extraire min/max O(log n), peek O(1), construire un tas en O(n) par <em>heapify</em>.
+
+## Exercice : Implémentation d'un tas binaire min
+
+Implémentez un tas binaire min complet avec toutes les opérations nécessaires.
+
+### Instructions
+
+1. Créez une classe `TasBinaireMin` qui implémente un tas min.
+2. Implémentez les méthodes :
+   - `inserer(element)` : Ajouter un élément
+   - `extraire_min()` : Retirer et retourner l'élément minimum
+   - `monter(i)` : Remonter un élément pour maintenir la propriété de tas
+   - `descendre(i)` : Faire descendre un élément pour maintenir la propriété de tas
+3. Utilisez un tableau pour représenter le tas.
+
+### Exemple de code
+
+```python
+class TasBinaireMin:
+    def __init__(self):
+        self.elements = []
+    
+    def _parent(self, i):
+        return (i - 1) // 2
+    
+    def _gauche(self, i):
+        return 2 * i + 1
+    
+    def _droit(self, i):
+        return 2 * i + 2
+    
+    def _echanger(self, i, j):
+        self.elements[i], self.elements[j] = self.elements[j], self.elements[i]
+    
+    def inserer(self, element):
+        # Ajouter l'élément à la fin
+        self.elements.append(element)
+        # Remonter l'élément pour maintenir la propriété de tas
+        self._monter(len(self.elements) - 1)
+    
+    def _monter(self, i):
+        # Tant que l'élément n'est pas à la racine et est plus petit que son parent
+        while i > 0 and self.elements[self._parent(i)] > self.elements[i]:
+            self._echanger(i, self._parent(i))
+            i = self._parent(i)
+    
+    def extraire_min(self):
+        if len(self.elements) == 0:
+            raise IndexError("Tas vide")
+        
+        # Sauvegarder l'élément minimum
+        min_element = self.elements[0]
+        
+        # Remplacer la racine par le dernier élément
+        self.elements[0] = self.elements[-1]
+        self.elements.pop()
+        
+        # Faire descendre la nouvelle racine
+        if len(self.elements) > 0:
+            self._descendre(0)
+        
+        return min_element
+    
+    def _descendre(self, i):
+        while True:
+            # Trouver l'index du plus petit élément parmi le nœud et ses enfants
+            plus_petit = i
+            gauche = self._gauche(i)
+            droit = self._droit(i)
+            
+            # Comparer avec l'enfant gauche
+            if gauche < len(self.elements) and self.elements[gauche] < self.elements[plus_petit]:
+                plus_petit = gauche
+            
+            # Comparer avec l'enfant droit
+            if droit < len(self.elements) and self.elements[droit] < self.elements[plus_petit]:
+                plus_petit = droit
+            
+            # Si le nœud est déjà le plus petit, arrêter
+            if plus_petit == i:
+                break
+            
+            # Échanger et continuer
+            self._echanger(i, plus_petit)
+            i = plus_petit
+    
+    def est_vide(self):
+        return len(self.elements) == 0
+    
+    def taille(self):
+        return len(self.elements)
+    
+    def peek_min(self):
+        if len(self.elements) == 0:
+            raise IndexError("Tas vide")
+        return self.elements[0]
+
+# Exemple d'utilisation
+tas = TasBinaireMin()
+
+# Insertion d'éléments
+elements = [4, 1, 3, 2, 16, 9, 10, 14, 8, 7]
+print("Insertion des éléments:", elements)
+for elem in elements:
+    tas.inserer(elem)
+    print(f"Après insertion de {elem}: {tas.elements}")
+
+# Extraction des éléments minimums
+print("\nExtraction des éléments minimums:")
+while not tas.est_vide():
+    min_elem = tas.extraire_min()
+    print(f"Élément minimum extrait: {min_elem}")
+    print(f"Tas après extraction: {tas.elements}")
+```
+
+## Arbres équilibrés (aperçu)
+
+Les arbres équilibrés maintiennent une hauteur logarithmique pour garantir des opérations efficaces :
+- **AVL** : Différence de hauteur entre sous-arbres ≤ 1
+- **Rouge-Noir** : Propriétés de coloration pour maintenir l'équilibre
+- **B-arbres** : Nœuds avec plusieurs clés, utilisé dans les systèmes de fichiers
+ 
+## Animation: opérations d’un tas binaire (min-heap)
+
+<StepRail
+  steps={[
+    { title: 'Insert', caption: 'Ajouter en fin puis monter (heapify up)' },
+    { title: 'Extract‑min', caption: 'Échanger racine ↔ dernier; descendre (heapify down)' },
+    { title: 'Build‑heap', caption: 'Heapify en O(n) à partir d’un tableau' },
+  ]}
+  active={0}
+/>
+
+## Files de priorité
+
+Une file de priorité est une abstraction où chaque élément a une priorité :
+- **Insertion** : Ajouter un élément avec sa priorité
+- **Extraire** : Retirer l'élément de priorité maximale/minimale
+- **Implémentation** : Souvent avec un tas binaire
+
+### Cas d'usage
+- **Ordonnancement** : Processus avec priorités dans les OS
+- **Algorithmes** : Dijkstra, Prim, Huffman
+- **Simulation** : Événements chronologiques

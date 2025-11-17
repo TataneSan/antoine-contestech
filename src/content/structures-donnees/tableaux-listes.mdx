@@ -1,0 +1,64 @@
+import { StepRail } from '@/components/StepRail'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+
+# Tableaux et listes
+
+Deux façons d’aligner des éléments en mémoire racontent deux histoires différentes. Le tableau dynamique est une étagère d’emplacements contigus: on sait pointer directement le 37ᵉ, ce qui rend l’accès indexé très rapide et “amical” pour les caches. Mais insérer en plein milieu oblige à décaler ceux à droite.
+
+La liste chaînée est un sentier balisé: chaque maillon connaît le suivant. Glisser un nouveau maillon entre deux existants est facile si vous êtes déjà au bon endroit; en revanche, accéder au 37ᵉ impose de suivre 36 flèches — et les sauts en mémoire perdent le bénéfice des caches.
+
+## Quand l’un brille plus que l’autre
+
+- Beaucoup d’accès par index, parcours séquentiels, ajouts en fin: privilégiez un tableau dynamique. Le redimensionnement par facteur (×2 classiquement) rend l’append amorti O(1).
+- Insertions locales fréquentes ou suppressions en tête: une liste ou une structure dédiée (deque) est plus adaptée.
+
+## Exemple guidé (insertion triée)
+
+```python
+# Pseudo‑code pour insertion triée dans une liste chaînée
+def insert_sorted(head, x):
+    if not head or x < head.val:
+        return Node(x, head)
+    cur = head
+    while cur.next and cur.next.val < x:
+        cur = cur.next
+    cur.next = Node(x, cur.next)
+    return head
+```
+
+## Visualiser le coût d’une insertion
+
+<StepRail
+  steps={[
+    { title: 'Tableau dynamique', caption: 'Décalage (O(n)); si plein → ×2 et copie (amorti)' },
+    { title: 'Liste chaînée', caption: 'Insertion locale O(1) (recherche exclue)' },
+    { title: 'Localité mémoire', caption: 'Tableau profite du cache; liste: sauts coûteux' },
+  ]}
+/>
+/>
+
+## Cas pratiques (Python)
+
+- `list`: tableau dynamique; indexation O(1), `append` amorti O(1), `insert(i,x)` O(n).
+- `collections.deque`: file/pile à haut débit en tête/queue (`append`, `popleft` O(1)); pas d’accès indexé rapide.
+- `numpy.ndarray`: bloc contigu typé, idéal pour le calcul numérique et la vectorisation.
+
+<Callout type="warning" title="Pièges fréquents">
+  <ul>
+    <li>Insérer souvent au début d’une <code>list</code> → préférez <code>deque</code>.</li>
+    <li>Itérer des listes chaînées d’objets lourds → localité médiocre, ralentissements.</li>
+    <li>Copier de gros tableaux inutilement → recherchez des opérations <em>in‑place</em>.</li>
+  </ul>
+</Callout>
+
+## Mini‑exercice (5 minutes)
+
+Implémentez une file FIFO en Python de deux manières: (1) `list` avec `append`/`pop(0)`, (2) `deque` avec `append`/`popleft`. Mesurez le temps pour 100 000 opérations et comparez.
+
+<Quiz
+  question="Quelle structure convient le mieux à une file d’attente à haut débit ?"
+  choices={["list avec insert(0, x)/pop()", "deque avec append(x)/popleft()", "list avec append(x)/pop(0)"]}
+  answerIndex={1}
+  explanation="deque maintient O(1) en tête/queue; list coûte O(n) en tête."
+/>

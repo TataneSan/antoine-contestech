@@ -1,0 +1,67 @@
+# Outils et workflow
+
+Un bon workflow évite les surprises. Il standardise le formatage (Prettier), impose des règles (ESLint, types), automatise les tests et produit des artefacts reproductibles. La simplicité compte plus que l’exhaustivité: quelques scripts bien nommés valent mieux qu’un outillage opaque. Documentez ce que fait chaque script et limitez les dépendances.
+
+Pensez le cycle de vie d’un changement: du premier commit à la mise en production, chaque étape doit donner un signal clair. Les erreurs fréquentes viennent de “trous” entre ces étapes: un linteur non aligné entre local et CI, des tests qui passent en local mais échouent en CI faute de variables d’environnement, ou des builds non déterministes.
+
+## De l’IDE à la prod: vision d’ensemble
+
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+<SequenceDiagram
+  lanes={["Dev", "CI", "Review", "CD", "Prod"]}
+  messages={[
+    { from: 'Dev', to: 'CI', label: 'Push/PR → pipeline', color: 'blue' },
+    { from: 'CI', to: 'CI', label: 'Install, build, tests, lint' },
+    { from: 'CI', to: 'Review', label: 'Rapports et statut sur la PR', color: 'emerald' },
+    { from: 'Review', to: 'CD', label: 'Merge → déclenche déploiement', color: 'violet' },
+    { from: 'CD', to: 'Prod', label: 'Déploiement progressif + checks' },
+  ]}
+/>
+
+## Animation: garde‑fous continus
+
+<StepByStepAnimation
+  steps={[
+    'Avant le commit',
+    'Pré‑commit',
+    'Pull request',
+    'CI rapide',
+    'Merge et release',
+  ]}
+>
+  <div>
+    Configurez le formatage automatique et un lintage dans l’éditeur. Le but est d’éviter les écarts de style et d’attraper les erreurs triviales au plus tôt.
+  </div>
+  <div>
+    Un hook <code>pre-commit</code> exécute <code>lint --fix</code> et des tests ciblés (ex. sur fichiers modifiés) pour un feedback en quelques secondes.
+  </div>
+  <div>
+    La PR décrit le problème et la solution; elle reste petite et testable. Les captures et le plan de relecture accélèrent l’approbation.
+  </div>
+  <div>
+    La CI réplique la machine « propre »: installation, build, tests, puis publication d’artefacts. Le signal doit être binaire et rapide.
+  </div>
+  <div>
+    Le merge déclenche un tag/release et un déploiement automatisé vers staging puis production, avec possibilité de rollback.
+  </div>
+</StepByStepAnimation>
+
+## Scripts utiles (exemple)
+
+Vous pouvez centraliser la vérification dans un script <code>check</code> qui enchaîne type‑check, lint et tests. L’important est la reproductibilité: la même commande tourne localement et en CI.
+
+```json
+{
+  "scripts": {
+    "format": "prettier -w .",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run test"
+  }
+}
+```
+
+Mini‑exercice: ajoutez un hook de pré‑commit qui exécute <code>npm run check</code> sur les fichiers modifiés (ex.: via <code>lint-staged</code>). Vérifiez qu’un commit casseur est bloqué localement et reflété par la CI.
+

@@ -1,0 +1,198 @@
+# Piles et files
+
+Les piles et les files sont des structures de données fondamentales qui organisent les éléments selon des principes spécifiques d'ajout et de retrait.
+
+## Quand utiliser quoi
+
+- Pile (LIFO): annulations, parcours en profondeur (DFS), analyse syntaxique (parenthèses), backtracking. Avantage: proximité avec l’exécution (pile d’appels).
+- File (FIFO): files d’attente, planification équitable, parcours en largeur (BFS). Avantage: ordre de traitement naturel.
+
+## Piles (Stack)
+
+Une pile suit le principe **LIFO** (Last In, First Out) : le dernier élément ajouté est le premier à être retiré.
+
+### Opérations principales
+- **push(element)** : Ajouter un élément au sommet de la pile
+- **pop()** : Retirer et retourner l'élément du sommet
+- **peek()/top()** : Consulter l'élément du sommet sans le retirer
+- **is_empty()** : Vérifier si la pile est vide
+
+### Animation interactive
+
+Pour mieux comprendre le fonctionnement d'une pile, voici une animation interactive qui illustre les opérations de push et pop :
+
+import { StackAnimation } from '@/components/StackAnimation'
+
+<StackAnimation initialValue={['A', 'B']} />
+
+### Implémentation en Python
+
+```python
+class Pile:
+    def __init__(self):
+        self.elements = []
+    
+    def push(self, element):
+        self.elements.append(element)
+    
+    def pop(self):
+        if self.is_empty():
+            raise IndexError("Pile vide")
+        return self.elements.pop()
+    
+    def peek(self):
+        if self.is_empty():
+            raise IndexError("Pile vide")
+        return self.elements[-1]
+    
+    def is_empty(self):
+        return len(self.elements) == 0
+    
+    def taille(self):
+        return len(self.elements)
+```
+
+## Files (Queue)
+
+Une file suit le principe **FIFO** (First In, First Out) : le premier élément ajouté est le premier à être retiré.
+
+### Opérations principales
+- **enqueue(element)** : Ajouter un élément à la fin de la file
+- **dequeue()** : Retirer et retourner l'élément du début
+- **front()** : Consulter l'élément du début sans le retirer
+- **is_empty()** : Vérifier si la file est vide
+
+### Animation interactive
+
+import { QueueVisualizer } from '@/components/QueueVisualizer'
+
+<QueueVisualizer />
+
+### Implémentation en Python
+
+```python
+from collections import deque
+
+class File:
+    def __init__(self):
+        self.elements = deque()
+    
+    def enqueue(self, element):
+        self.elements.append(element)
+    
+    def dequeue(self):
+        if self.is_empty():
+            raise IndexError("File vide")
+        return self.elements.popleft()
+    
+    def front(self):
+        if self.is_empty():
+            raise IndexError("File vide")
+        return self.elements[0]
+    
+    def is_empty(self):
+        return len(self.elements) == 0
+    
+    def taille(self):
+        return len(self.elements)
+```
+
+## Exercice : Vérification de parenthèses équilibrées
+
+Implémentez un algorithme qui utilise une pile pour vérifier si une chaîne de caractères contient des parenthèses correctement équilibrées.
+
+### Instructions
+
+1. Utilisez une pile pour suivre les parenthèses ouvertes.
+2. Pour chaque parenthèse fermante, vérifiez qu'elle correspond à la dernière parenthèse ouverte.
+3. La chaîne est équilibrée si toutes les parenthèses sont correctement appariées et que la pile est vide à la fin.
+
+### Exemple de code
+
+```python
+class Pile:
+    def __init__(self):
+        self.elements = []
+    
+    def push(self, element):
+        self.elements.append(element)
+    
+    def pop(self):
+        if self.is_empty():
+            raise IndexError("Pile vide")
+        return self.elements.pop()
+    
+    def peek(self):
+        if self.is_empty():
+            raise IndexError("Pile vide")
+        return self.elements[-1]
+    
+    def is_empty(self):
+        return len(self.elements) == 0
+
+def parentheses_equilibrees(expression):
+    pile = Pile()
+    # Paires de parenthèses
+    paires = {')': '(', '}': '{', ']': '['}
+    
+    for caractere in expression:
+        if caractere in '({[':
+            # Parenthèse ouvrante
+            pile.push(caractere)
+        elif caractere in ')}]':
+            # Parenthèse fermante
+            if pile.is_empty():
+                return False
+            if pile.pop() != paires[caractere]:
+                return False
+    
+    # Vérifier que toutes les parenthèses sont fermées
+    return pile.is_empty()
+
+# Exemples de test
+expressions = [
+    "((()))",           # Équilibrée
+    "([{}])",           # Équilibrée
+    "((())",            # Non équilibrée
+    "([)]",             # Non équilibrée
+    "{[()()]}",         # Équilibrée
+    "(((",              # Non équilibrée
+    ""                  # Équilibrée (vide)
+]
+
+for expr in expressions:
+    resultat = parentheses_equilibrees(expr)
+    print(f"'{expr}' -> {'Équilibrée' if resultat else 'Non équilibrée'}")
+```
+
+## Cas d'usage
+
+### Piles
+- **Appels de fonctions** : La pile d'appels gère les fonctions actives
+- **Évaluation d'expressions** : Conversion et évaluation d'expressions infixées
+- **Backtracking** : Algorithmes de parcours avec retour en arrière
+- **Annuler/Rétablir** : Historique des actions dans les éditeurs
+
+### Files
+- **Ordonnancement** : Files d'attente dans les systèmes d'exploitation
+- **Breadth-First Search** : Parcours en largeur dans les graphes
+- **Buffering** : Gestion de flux de données
+- **Impressions** : File d'impression dans les systèmes
+> Objectifs d’apprentissage
+>
+> - Reconnaître LIFO (pile) vs FIFO (file) et les cas d’usage.
+> - Connaître les complexités usuelles et structures adaptées (list vs deque).
+> - Éviter les anti‑patterns (pop(0) sur list, insert(0,x)).
+
+<Callout type="warning" title="Implémentations">
+  En Python, utilisez <code>collections.deque</code> pour files/piles performantes (append/pop des deux côtés en O(1)). Évitez <code>list.pop(0)</code> et <code>list.insert(0,x)</code> en boucle.
+</Callout>
+
+## Mini‑quiz
+
+<Quiz
+  question="Laquelle a une sémantique LIFO ?"
+  choices={["File", "Pile", "Dictionnaire"]}
+  answerIndex={1}
+  explanation="LIFO = Last In, First Out: une pile."
+/>

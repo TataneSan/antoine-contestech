@@ -1,0 +1,111 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+
+# Décomposition de problèmes
+
+Découper un problème complexe en sous-problèmes simples; définir interfaces et invariants.
+
+Exemple: statistiques d'un texte → sous-problèmes: lire, nettoyer, découper, compter, trier. Chaque étape est volontairement écrite « à la main » pour se concentrer sur la logique plutôt que sur des fonctions magiques.
+
+<EditorPlayground
+  language="python"
+  initialCode={`def filtrer_caracteres(texte: str) -> str:
+    resultat = []
+    for c in texte:
+        lower = c.lower()
+        if ('a' <= lower <= 'z') or ('0' <= lower <= '9'):
+            resultat.append(lower)
+        else:
+            resultat.append(' ')
+    return ''.join(resultat)
+
+def compter_mots(texte: str):
+    compteurs = {}
+    for mot in filtrer_caracteres(texte).split():
+        if mot in compteurs:
+            compteurs[mot] += 1
+        else:
+            compteurs[mot] = 1
+    tableau = list(compteurs.items())
+    # Tri par fréquence décroissante puis alphabétique (sélection)
+    for i in range(len(tableau)):
+        meilleur = i
+        for j in range(i + 1, len(tableau)):
+            freq_j = tableau[j][1]
+            freq_best = tableau[meilleur][1]
+            mot_j = tableau[j][0]
+            mot_best = tableau[meilleur][0]
+            if freq_j > freq_best or (freq_j == freq_best and mot_j < mot_best):
+                meilleur = j
+        tableau[i], tableau[meilleur] = tableau[meilleur], tableau[i]
+    return tableau
+
+texte = "Bonjour bonjour, le monde!"
+print(compter_mots(texte))
+`}
+  readOnly={true}
+ />
+
+<EditorPlayground
+  language="python"
+  initialCode={`def filtrer_caracteres(texte: str) -> str:
+    resultat = []
+    for c in texte:
+        lower = c.lower()
+        if ('a' <= lower <= 'z') or ('0' <= lower <= '9'):
+            resultat.append(lower)
+        else:
+            resultat.append(' ')
+    return ''.join(resultat)
+
+def separer_mots(texte: str):
+    return filtrer_caracteres(texte).split()
+
+def compter_occurrences(mots):
+    compteurs = {}
+    for mot in mots:
+        if mot in compteurs:
+            compteurs[mot] += 1
+        else:
+            compteurs[mot] = 1
+    return compteurs
+
+def trier_compteurs(compteurs):
+    tableau = list(compteurs.items())
+    for i in range(len(tableau)):
+        meilleur = i
+        for j in range(i + 1, len(tableau)):
+            freq_j = tableau[j][1]
+            freq_best = tableau[meilleur][1]
+            mot_j = tableau[j][0]
+            mot_best = tableau[meilleur][0]
+            if freq_j > freq_best or (freq_j == freq_best and mot_j < mot_best):
+                meilleur = j
+        tableau[i], tableau[meilleur] = tableau[meilleur], tableau[i]
+    return tableau
+
+phrase = "Les étudiants posent des questions, posent encore des questions."
+mots = separer_mots(phrase)
+compteurs = compter_occurrences(mots)
+print(mots)
+print(trier_compteurs(compteurs))
+`}
+/>
+
+## Stratégies de décomposition
+
+La décomposition de problèmes est une compétence essentielle en informatique. Elle consiste à diviser un problème complexe en sous-problèmes plus simples et plus faciles à résoudre.
+
+### Étapes de la décomposition
+
+1. **Identifier le problème global** : Comprendre clairement ce qui est demandé
+2. **Diviser en sous-problèmes** : Séparer le problème en parties plus petites
+3. **Définir les interfaces** : Spécifier comment les parties interagissent
+4. **Résoudre les sous-problèmes** : Implémenter chaque partie indépendamment
+5. **Intégrer les solutions** : Combiner les parties pour résoudre le problème global
+
+### Avantages
+
+- **Simplicité** : Chaque sous-problème est plus facile à comprendre
+- **Réutilisabilité** : Les solutions peuvent être utilisées dans d'autres contextes
+- **Maintenance** : Plus facile de modifier une partie spécifique
+- **Collaboration** : Plusieurs personnes peuvent travailler sur des parties différentes

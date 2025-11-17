@@ -1,0 +1,151 @@
+import { QuickSortVisualizer } from '@/components/QuickSortVisualizer'
+
+# Tri rapide (Quicksort)
+
+À quoi ça sert: trier en place avec d’excellentes performances moyennes et une empreinte mémoire faible. Comment: choisir un pivot, partitionner, puis trier récursivement. Attention au pire cas et à la stabilité.
+
+## Principe de l'algorithme
+
+Le tri rapide fonctionne en sélectionnant un élément "pivot" du tableau et en partitionnant les autres éléments en deux sous-tableaux selon qu'ils sont inférieurs ou supérieurs au pivot. Le tri est alors appliqué récursivement aux deux sous-tableaux.
+
+## Animation interactive
+
+Voici une animation qui illustre le fonctionnement du tri rapide étape par étape :
+
+<QuickSortVisualizer array={[6, 3, 8, 5, 2, 7, 4, 1]} />
+
+## Implémentation en Python
+
+```python
+def quicksort(arr, low, high):
+    if low < high:
+        # Partitionner le tableau et obtenir l'index du pivot
+        pi = partition(arr, low, high)
+        
+        # Trier récursivement les éléments avant et après la partition
+        quicksort(arr, low, pi - 1)
+        quicksort(arr, pi + 1, high)
+
+def partition(arr, low, high):
+    # Choisir le dernier élément comme pivot
+    pivot = arr[high]
+    
+    # Index du plus petit élément (indique la position correcte du pivot)
+    i = low - 1
+    
+    for j in range(low, high):
+        # Si l'élément actuel est plus petit ou égal au pivot
+        if arr[j] <= pivot:
+            i += 1
+            arr[i], arr[j] = arr[j], arr[i]
+    
+    # Placer le pivot à sa position correcte
+    arr[i + 1], arr[high] = arr[high], arr[i + 1]
+    return i + 1
+
+# Exemple d'utilisation
+arr = [6, 3, 8, 5, 2, 7, 4, 1]
+print("Tableau original:", arr)
+quicksort(arr, 0, len(arr) - 1)
+print("Tableau trié:", arr)
+```
+
+## Complexité
+
+- **Meilleur cas** : O(n log n) - Le pivot divise toujours le tableau en deux parties égales
+- **Cas moyen** : O(n log n) - Le pivot est généralement proche du milieu
+- **Pire cas** : O(n²) - Le pivot est toujours le plus petit ou le plus grand élément (évité par pivot aléatoire/introsort)
+- **Espace** : O(log n) - Espace auxiliaire pour la récursion (profondeur moyenne)
+
+<Callout type="warning" title="Stabilité et ordre">
+  Quicksort n’est pas stable (l’ordre relatif des égaux peut changer). Si la stabilité est requise, préférez mergesort/Timsort.
+</Callout>
+
+## Optimisations
+
+1. **Choix du pivot** :
+   - Premier/ dernier élément (simple mais peut être inefficace)
+   - Élément aléatoire (bonne moyenne)
+   - Médiane de trois (premier, milieu, dernier)
+
+2. **Tri par insertion pour petits tableaux** :
+   - Pour les tableaux de taille < 10, utiliser un tri par insertion est souvent plus efficace
+
+3. **Éviter la récursion** :
+   - Utiliser une pile pour simuler la récursion et éviter les débordements de pile
+
+## Variantes
+
+- **Tri rapide à 3 voies** : Gère efficacement les éléments dupliqués
+- **Tri rapide introspectif** : Commence par quicksort et bascule vers heapsort si la récursion est trop profonde
+
+## Quand préférer autre chose ?
+
+- Données presque triées et stabilité nécessaire → Timsort (Python `sort`).
+- Clés entières bornées → counting/radix sort (linéaire).
+
+## Exercice : Implémentation du tri rapide avec choix de pivot médiane de trois
+
+Implémentez une version du tri rapide qui utilise la médiane de trois éléments (premier, milieu, dernier) comme pivot.
+
+### Instructions
+
+1. Créez une fonction `median_of_three(arr, low, high)` qui retourne l'index de la médiane de trois éléments.
+2. Modifiez la fonction `partition` pour utiliser cet index comme pivot.
+3. Testez votre implémentation avec différents tableaux.
+
+### Exemple de code
+
+```python
+import random
+
+def median_of_three(arr, low, high):
+    mid = (low + high) // 2
+    if arr[mid] < arr[low]:
+        arr[low], arr[mid] = arr[mid], arr[low]
+    if arr[high] < arr[low]:
+        arr[low], arr[high] = arr[high], arr[low]
+    if arr[high] < arr[mid]:
+        arr[mid], arr[high] = arr[high], arr[mid]
+    return mid
+
+def partition_median(arr, low, high):
+    # Utiliser la médiane de trois comme pivot
+    median_idx = median_of_three(arr, low, high)
+    # Placer la médiane à la fin pour utiliser le code existant
+    arr[median_idx], arr[high] = arr[high], arr[median_idx]
+    
+    pivot = arr[high]
+    i = low - 1
+    
+    for j in range(low, high):
+        if arr[j] <= pivot:
+            i += 1
+            arr[i], arr[j] = arr[j], arr[i]
+    
+    arr[i + 1], arr[high] = arr[high], arr[i + 1]
+    return i + 1
+
+def quicksort_median(arr, low, high):
+    if low < high:
+        pi = partition_median(arr, low, high)
+        quicksort_median(arr, low, pi - 1)
+        quicksort_median(arr, pi + 1, high)
+
+# Test
+arr = [64, 34, 25, 12, 22, 11, 90]
+print("Tableau original:", arr)
+quicksort_median(arr, 0, len(arr) - 1)
+print("Tableau trié:", arr)
+```
+
+## Comparaison avec d'autres algorithmes
+
+| Algorithme | Meilleur cas | Cas moyen | Pire cas | Espace | Stable |
+|------------|--------------|-----------|----------|--------|--------|
+| Tri rapide | O(n log n)   | O(n log n)| O(n²)    | O(log n)| Non   |
+| Tri fusion | O(n log n)   | O(n log n)| O(n log n)| O(n)   | Oui   |
+| Tri par tas| O(n log n)   | O(n log n)| O(n log n)| O(1)   | Non   |
+| Tri par insertion | O(n)    | O(n²)     | O(n²)    | O(1)   | Oui   |
+
+Le tri rapide est souvent préféré dans la pratique en raison de ses performances moyennes excellentes et de son efficacité en place.

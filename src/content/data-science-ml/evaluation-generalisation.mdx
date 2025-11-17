@@ -1,0 +1,97 @@
+# Évaluation et généralisation
+
+Une évaluation honnête sépare entraînement, validation et test. On choisit des métriques adaptées au problème: MSE/MAE en régression; accuracy, précision, rappel, F1, AUC en classification lorsque les coûts d’erreur diffèrent. La validation croisée mesure la stabilité du modèle et sert à régler les hyperparamètres sans « manger » le jeu de test final. La calibration vérifie que les probabilités prédites s’alignent avec les fréquences observées.
+
+Le biais‑variance n’est pas une formule: c’est une boussole. Un modèle trop simple échoue à capturer la structure (biais élevé). Un modèle trop flexible s’ajuste au bruit (variance élevée). La bonne complexité généralise le mieux sur des données nouvelles. En production, les distributions évoluent; surveillez les dérives et planifiez le ré‑entraînement.
+
+## Animation: pipeline d’évaluation sans fuite
+
+<StepByStepAnimation
+  steps={[
+    'Split: train/val/test',
+    'Entraîner',
+    'Valider et régler',
+    'Geler les choix',
+    'Tester une seule fois',
+  ]}
+>
+  <div>
+    Séparez vos données en trois ensembles. Le test reste scellé jusqu’à la fin; la validation sert aux itérations.
+  </div>
+  <div>
+    Entraînez le modèle sur le train uniquement. Toute transformation (normalisation, PCA) s’ajuste sur le train puis s’applique au val/test.
+  </div>
+  <div>
+    Évaluez sur validation, ajustez hyperparamètres et sélectionnez le meilleur réglage. Répétez avec validation croisée si peu de données.
+  </div>
+  <div>
+    Fixez définitivement l’architecture et les hyperparamètres retenus; ne modifiez plus rien en fonction du test.
+  </div>
+  <div>
+    Mesurez une dernière fois sur le test pour estimer la généralisation. Ce score n’est pas réutilisé pour régler le modèle.
+  </div>
+</StepByStepAnimation>
+
+## Démonstration: holdout et validation croisée (synthétique)
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Données synthétiques + évaluation holdout et K-fold
+import random
+random.seed(0)
+
+# Générer des points 1D et des labels (seuil + bruit)
+def gen(n=300):
+    X=[random.random() for _ in range(n)]
+    y=[1 if x>0.6 else 0 for x in X]
+    # bruit de 10%
+    for i in range(int(0.1*n)):
+        y[i]=1-y[i]
+    return X,y
+
+def split(X,y,ratio=0.7):
+    idx=list(range(len(X)))
+    random.shuffle(idx)
+    cut=int(ratio*len(X))
+    tr=idx[:cut]; te=idx[cut:]
+    return ([X[i] for i in tr],[y[i] for i in tr],[X[i] for i in te],[y[i] for i in te])
+
+def best_threshold(X,y):
+    # chercher le seuil qui maximise l'accuracy sur (X,y)
+    best_t=0.5; best_acc=-1
+    for t in [i/100 for i in range(1,99)]:
+        acc=sum((1 if x>t else 0)==y[i] for i,x in enumerate(X))/len(X)
+        if acc>best_acc:
+            best_acc, best_t=acc, t
+    return best_t, best_acc
+
+def accuracy(X,y,t):
+    return sum((1 if x>t else 0)==y[i] for i,x in enumerate(X))/len(X)
+
+# Holdout simple
+X,y=gen(400)
+Xtr,ytr,Xte,yte=split(X,y,0.7)
+t,acc_tr=best_threshold(Xtr,ytr)
+acc_te=accuracy(Xte,yte,t)
+print('Holdout: t=%.2f acc_train=%.3f acc_test=%.3f' % (t,acc_tr,acc_te))
+
+# K-fold (K=5)
+def kfold(X,y,K=5):
+    n=len(X); idx=list(range(n))
+    random.shuffle(idx)
+    folds=[idx[i::K] for i in range(K)]
+    accs=[]
+    for k in range(K):
+        te=set(folds[k])
+        tr=[i for i in idx if i not in te]
+        Xt=[X[i] for i in tr]; yt=[y[i] for i in tr]
+        Xv=[X[i] for i in te]; yv=[y[i] for i in te]
+        t,_=best_threshold(Xt,yt)
+        accs.append(accuracy(Xv,yv,t))
+    return sum(accs)/len(accs)
+
+print('K-fold (5): acc_val=%.3f' % kfold(X,y,5))
+`}
+/>
+
+Erreurs fréquentes: fuite de données lors d’une normalisation calculée sur l’ensemble complet, sélection d’hyperparamètres en regardant le test, mélange des observations dépendantes entre train/val (ex.: séries temporelles). Réfléchissez toujours à « qui a le droit de voir quoi » à chaque étape.

@@ -1,0 +1,310 @@
+import { EditorPlayground } from '@/components/EditorPlayground'
+import { Callout } from '@/components/Callout'
+import { StepRail } from '@/components/StepRail'
+
+# Expressions régulières
+
+Les expressions régulières (regex) sont des suites de caractères qui forment un motif de recherche. Elles sont utilisées pour rechercher, extraire ou remplacer des portions de texte dans des chaînes.
+
+## Ce que les regex peuvent (et ne peuvent pas)
+
+Elles reconnaissent des langages réguliers: motifs à structure plate (répétitions, alternatives). Elles ne gèrent pas naturellement des structures récursives (parenthèses équilibrées générales, HTML bien formé). Pour ces cas, utilisez un parseur.
+
+> Objectifs d’apprentissage
+>
+> - Concevoir des motifs robustes et lisibles (ancrages, classes, quantificateurs).
+> - Éviter le backtracking catastrophique et maîtriser la complexité.
+> - Utiliser des options sûres (mode multi‑ligne, flags) et valider des entrées prudemment.
+
+## Syntaxe de base
+
+- **Littéraux** : `a`, `b`, `1`, `@` correspondent à eux-mêmes.
+- **Classes de caractères** : 
+  - `[abc]` : un des caractères `a`, `b`, ou `c`.
+  - `[a-z]` : une lettre minuscule.
+  - `[0-9]` ou `\d` : un chiffre.
+  - `[^\d]` ou `\D` : tout sauf un chiffre.
+- **Quantificateurs** :
+  - `*` : 0 ou plus.
+  - `+` : 1 ou plus.
+  - `?` : 0 ou 1.
+  - `{n}` : exactement n fois.
+  - `{n,}` : n fois ou plus.
+  - `{n,m}` : entre n et m fois.
+
+## Groupes et capture
+
+Les parenthèses `()` définissent des groupes et capturent le texte correspondant.
+
+### Exemple (Python)
+
+```python
+import re
+
+# Groupes capturants
+text = "John Doe, 25 ans"
+match = re.search(r"(\w+) (\w+), (\d+) ans", text)
+if match:
+    print("Prénom:", match.group(1))
+    print("Nom:", match.group(2))
+    print("Âge:", match.group(3))
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`import re
+
+text = "John Doe, 25 ans"
+match = re.search(r"(\\w+) (\\w+), (\\d+) ans", text)
+if match:
+    print("Prénom:", match.group(1))
+    print("Nom:", match.group(2))
+    print("Âge:", match.group(3))
+`}
+/>
+
+## Animation: ordre et portée
+
+<StepRail
+  steps={[
+    { title: 'Littéraux/Classes', caption: 'a, [a-z], \\d, \\w' },
+    { title: 'Concaténation', caption: 'ab = "a" puis "b"' },
+    { title: 'Alternatives', caption: 'a|bc — la portée compte' },
+    { title: 'Quantificateurs', caption: '*, +, ?, {n,m} (gourmands)' },
+    { title: 'Ancrages', caption: '^, $, \\b' },
+  ]}
+  active={0}
+/>
+
+## Remplacements
+
+Les expressions régulières permettent de remplacer des parties de texte.
+
+### Exemple (Python)
+
+```python
+import re
+
+# Remplacement
+text = "Il y a 3 pommes et 5 oranges."
+new_text = re.sub(r"\d+", "X", text)
+print(new_text)  # Il y a X pommes et X oranges.
+
+# Remplacement avec groupes
+text = "Date: 2023-10-05"
+new_text = re.sub(r"(\d{4})-(\d{2})-(\d{2})", r"\3/\2/\1", text)
+print(new_text)  # Date: 05/10/2023
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`import re
+
+text = "Il y a 3 pommes et 5 oranges."
+new_text = re.sub(r"\\d+", "X", text)
+print(new_text)
+
+text = "Date: 2023-10-05"
+new_text = re.sub(r"(\\d{4})-(\\d{2})-(\\d{2})", r"\\3/\\2/\\1", text)
+print(new_text)
+`}
+/>
+
+## Parsing de logs HTTP
+
+Les expressions régulières sont souvent utilisées pour parser des logs.
+
+### Exemple (Python)
+
+```python
+import re
+
+log = '127.0.0.1 - - [20/Oct/2023:13:55:36 +0000] "GET /index.html HTTP/1.1" 200 2326'
+pattern = r'(\d+\.\d+\.\d+\.\d+) - - \[([^\]]+)\] "(\w+) ([^ ]+) HTTP/(\d\.\d)" (\d+) (\d+)'
+
+match = re.match(pattern, log)
+if match:
+    ip, date, method, path, version, status, size = match.groups()
+    print(f"IP: {ip}")
+    print(f"Date: {date}")
+    print(f"Method: {method}")
+    print(f"Path: {path}")
+    print(f"Version: {version}")
+    print(f"Status: {status}")
+    print(f"Size: {size}")
+```
+
+## Performance et sûreté
+
+- Backtracking catastrophique: certains moteurs (backtracking NFA) peuvent explorer exponentiellement. Évitez des quantificateurs gourmands imbriqués comme `(a+)+` sur des entrées proches mais non valides.
+- Ancrages: utilisez `^` et `$` (ou `\A`/`\Z`) pour contraindre le motif et réduire l’exploration.
+- Options: flags multi‑ligne/insensible à la casse influencent les correspondances et les performances; soyez explicite.
+- Variantes d’engins: DFA (sans backtracking) vs NFA backtracking (PCRE‑like). Le comportement diffère sur la complexité et les captures; gardez‑le en tête en changeant d’environnement.
+
+### Playground: backtracking coûteux (démonstration courte)
+
+<EditorPlayground
+  language="python"
+  initialCode={`# Démonstration d'un motif à backtracking coûteux (taille réduite)
+import re, time
+
+pat = re.compile(r'^(a+)+$')
+s = 'a' * 26 + 'b'  # entrée presque valide
+
+t0 = time.time(); m = pat.match(s); dt = (time.time()-t0)*1000
+print('match?', bool(m), '  temps(ms)=', round(dt, 2))
+
+# Variante sûre: motif plus spécifique
+pat2 = re.compile(r'^a+$')
+t0 = time.time(); m = pat2.match(s); dt = (time.time()-t0)*1000
+print('match2?', bool(m), ' temps(ms)=', round(dt, 2))
+`}
+/>
+
+<Callout type="warning" title="Stratégies anti‑backtracking">
+  Contraignez le motif (ancrages), préférez des quantificateurs spécifiques (<code>^a+$</code> plutôt que <code>(a+)+</code>), limitez la portée des alternatives (<code>^(?:abc|abd)$</code> plutôt que des motifs vagues), et testez sur des entrées « cassées ».
+</Callout>
+
+<EditorPlayground
+  language="python"
+  initialCode={`import re
+
+log = '127.0.0.1 - - [20/Oct/2023:13:55:36 +0000] "GET /index.html HTTP/1.1" 200 2326'
+pattern = r'(\\d+\\.\\d+\\.\\d+\\.\\d+) - - \\[([^\\]]+)\\] "(\\w+) ([^ ]+) HTTP/(\\d\\.\\d)" (\\d+) (\\d+)'
+
+match = re.match(pattern, log)
+if match:
+    ip, date, method, path, version, status, size = match.groups()
+    print(f"IP: {ip}")
+    print(f"Date: {date}")
+    print(f"Method: {method}")
+    print(f"Path: {path}")
+    print(f"Version: {version}")
+    print(f"Status: {status}")
+    print(f"Size: {size}")
+`}
+/>
+
+## Rétro-références
+
+Une rétro-référence permet de faire référence à un groupe capturant dans la même expression.
+
+### Exemple (Python)
+
+```python
+import re
+
+# Trouver des mots répétés
+text = "C'est un un test."
+match = re.search(r"\b(\w+)\s+\1\b", text)
+if match:
+    print("Mot répété trouvé:", match.group(1))  # un
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`import re
+
+text = "C'est un un test."
+match = re.search(r"\\b(\\w+)\\s+\\1\\b", text)
+if match:
+    print("Mot répété trouvé:", match.group(1))
+`}
+/>
+
+## Exercice : Validation d'adresses email
+
+Implémentez une expression régulière pour valider des adresses email simples. L'adresse doit contenir un `@` et un `.` dans le domaine.
+
+### Instructions
+
+1. L'adresse email doit commencer par des caractères alphanumériques ou des underscores.
+2. Elle doit contenir un `@`.
+3. Le domaine doit contenir des caractères alphanumériques, des points ou des tirets.
+4. Elle doit se terminer par un point suivi de 2 à 4 caractères alphabétiques.
+
+<Callout type="warning" title="Attention aux regex email">
+  Une validation « parfaite » d’email est complexe (RFC 5322). Utilisez une
+  vérification raisonnable côté client, et faites autorité côté serveur
+  (tentative d’envoi ou librairies robustes). L’exemple ci‑dessous couvre les cas simples.
+</Callout>
+
+### Exemple de code
+
+```python
+import re
+
+def validate_email(email: str) -> bool:
+    # Simplifiée: nom@domaine.tld, prend en charge sous‑domaines et TLD 2–24
+    pattern = r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}$'
+    return re.match(pattern, email) is not None
+
+# Exemples
+emails = [
+    "test@example.com",
+    "invalid.email",
+    "user@domain.co.uk",
+    "john+news@sub.mail.example",
+]
+for email in emails:
+    print(f"{email}: {validate_email(email)}")
+```
+
+<EditorPlayground
+  language="python"
+  initialCode={`import re
+
+def validate_email(email: str) -> bool:
+    pattern = r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,24}$'
+    return re.match(pattern, email) is not None
+
+emails = [
+    "test@example.com",
+    "invalid.email",
+    "user@domain.co.uk",
+    "john+news@sub.mail.example",
+]
+for email in emails:
+    print(f"{email}: {validate_email(email)}")
+`}
+/>
+
+## Bonus: drapeaux et performances
+
+- Drapeaux utiles: `re.IGNORECASE` (`i`), `re.MULTILINE` (`m`), `re.DOTALL` (`s`).
+- Pré‑compiler: `regex = re.compile(pattern)` quand réutilisé dans une boucle.
+
+## Pièges et défenses
+
+- Backtracking catastrophique: `(a+)+$` sur `aaaa...b` → temps exponentiel.
+- Ambiguïtés: motifs non ancrés + `.*` agressif.
+- Défenses: ancrer (`^...$`), préférer des motifs spécifiques, utiliser des groupes atomiques/possessifs si supportés, fixer des timeouts côté moteur.
+
+## Mini‑quiz
+
+<Quiz
+  question="Quel motif est le plus sûr pour « chiffres seulement » ?"
+  choices={[".*[0-9].*", "^[0-9]+$", "[0-9]+"]}
+  answerIndex={1}
+  explanation="`^[0-9]+$` contraint toute la chaîne à ne contenir que des chiffres."
+/>
+
+```python
+import re, time
+
+pattern = re.compile(r"(foo|bar|baz)+")
+texts = ["foobarbaz" * 1000 for _ in range(500)]
+
+t0 = time.time()
+count = sum(1 for t in texts if pattern.search(t))
+print(count, "matches in", round(time.time()-t0, 3), "s")
+```
+
+## Moteurs pratiques vs théorie
+
+Dans la pratique, les moteurs de regex incluent des extensions (ex: lookaheads, lookbehinds) non présentes dans la théorie des langages.
+
+<Callout type="info" title="Complexité">
+- La correspondance regex peut être coûteuse (jusqu'à O(2^n) dans le pire cas avec certaines extensions).
+- Pour de meilleures performances, privilégier les expressions simples et les bibliothèques optimisées.
+</Callout>

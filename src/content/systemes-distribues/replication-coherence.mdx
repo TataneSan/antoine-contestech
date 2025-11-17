@@ -1,0 +1,262 @@
+import { ReplicaTimelineAnimation } from '@/components/ReplicaTimelineAnimation'
+import { QuorumSimulator } from '@/components/QuorumSimulator'
+import { CRDTCounter } from '@/components/CRDTCounter'
+import { StepByStepAnimation } from '@/components/StepByStepAnimation'
+import { Callout } from '@/components/Callout'
+import { Quiz } from '@/components/Quiz'
+
+export const replicaSteps = [
+  {
+    title: 'Écriture appendée côté leader',
+    description: 'Le leader accepte une nouvelle mutation (#42) et l’appose à la fin de son journal. Tant que la réplication n’a pas atteint le quorum d’écriture, l’entrée reste en attente et n’est pas visible en lecture cohérente.',
+    replicas: [
+      {
+        id: 'leader',
+        title: 'Leader — eu-west-1',
+        log: [
+          { id: 'l40', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'l41', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'l42', label: '#42 stock-- (pending)', state: 'pending' },
+        ],
+        note: 'Le leader écrit d’abord localement afin de pouvoir rejouer la mutation si nécessaire.',
+      },
+      {
+        id: 'follower1',
+        title: 'Follower — eu-central-1',
+        log: [
+          { id: 'f140', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'f141', label: '#41 email sent (commit)', state: 'committed' },
+        ],
+        note: 'Aucune nouvelle entrée pour l’instant : la mutation doit être diffusée.',
+      },
+      {
+        id: 'follower2',
+        title: 'Follower — us-east-1',
+        log: [
+          { id: 'f240', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'f241', label: '#41 email sent (commit)', state: 'committed' },
+        ],
+        note: 'Les lectures locales voient #41 comme dernier état stable.',
+      },
+    ],
+  },
+  {
+    title: 'Diffusion et quorum atteint',
+    description: 'Les followers accusent réception et l’entrée #42 est marquée comme commise. Le leader peut répondre au client ; les lectures régionales convergent vers le même suffixe.',
+    replicas: [
+      {
+        id: 'leader',
+        title: 'Leader — eu-west-1',
+        log: [
+          { id: 'l40', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'l41', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'l42', label: '#42 stock-- (commit)', state: 'committed' },
+        ],
+        note: 'Le quorum d’écriture a répondu : l’entrée devient durable et visible.',
+      },
+      {
+        id: 'follower1',
+        title: 'Follower — eu-central-1',
+        log: [
+          { id: 'f140', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'f141', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'f142', label: '#42 stock-- (commit)', state: 'committed' },
+        ],
+        note: 'Réplique à jour après ACK → les lectures locales peuvent retourner #42.',
+      },
+      {
+        id: 'follower2',
+        title: 'Follower — us-east-1',
+        log: [
+          { id: 'f240', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'f241', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'f242', label: '#42 stock-- (pending)', state: 'pending' },
+        ],
+        note: 'Lien transatlantique plus lent : l’entrée existe mais n’est pas encore confirmée localement.',
+      },
+    ],
+  },
+  {
+    title: 'Partition réseau et écriture concurrente',
+    description: 'Une partition isole us-east-1 qui promeut un leader local et accepte #43. À la reconnexion, les journaux divergent et un conflit doit être résolu.',
+    replicas: [
+      {
+        id: 'leader',
+        title: 'Leader — eu-west-1',
+        log: [
+          { id: 'l40', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'l41', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'l42', label: '#42 stock-- (commit)', state: 'committed' },
+        ],
+        note: 'Pas de visibilité sur #43 : le quorum européen continue à servir #42.',
+      },
+      {
+        id: 'follower1',
+        title: 'Follower — eu-central-1',
+        log: [
+          { id: 'f140', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'f141', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'f142', label: '#42 stock-- (commit)', state: 'committed' },
+        ],
+        note: 'Partage le même préfixe que le leader initial.',
+      },
+      {
+        id: 'follower2',
+        title: 'Ancien follower — us-east-1 (promu)',
+        log: [
+          { id: 'f240', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'f241', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'f242', label: '#42 stock-- (commit)', state: 'committed' },
+          { id: 'f243', label: '#43 add-credit (conflict)', state: 'conflict' },
+        ],
+        note: 'La nouvelle écriture n’a jamais atteint le quorum global : elle devra être rejouée ou abandonnée.',
+      },
+    ],
+  },
+  {
+    title: 'Réconciliation et réparation',
+    description: 'Le cluster compare les journaux à la réparation. L’entrée conflictuelle est requalifiée selon la stratégie : soit réappliquée après #42, soit transformée en commande compensatoire.',
+    replicas: [
+      {
+        id: 'leader',
+        title: 'Leader — eu-west-1',
+        log: [
+          { id: 'l40', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'l41', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'l42', label: '#42 stock-- (commit)', state: 'committed' },
+          { id: 'l43', label: '#43 add-credit (repair)', state: 'repair' },
+        ],
+        note: 'Réintégration contrôlée : soit en réappliquant l’opération, soit en capturant un évènement compensatoire.',
+      },
+      {
+        id: 'follower1',
+        title: 'Follower — eu-central-1',
+        log: [
+          { id: 'f140', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'f141', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'f142', label: '#42 stock-- (commit)', state: 'committed' },
+          { id: 'f143', label: '#43 add-credit (repair)', state: 'repair' },
+        ],
+        note: 'Rejoue l’entrée validée par la procédure de réparation.',
+      },
+      {
+        id: 'follower2',
+        title: 'us-east-1 à nouveau follower',
+        log: [
+          { id: 'f240', label: '#40 checkout (commit)', state: 'committed' },
+          { id: 'f241', label: '#41 email sent (commit)', state: 'committed' },
+          { id: 'f242', label: '#42 stock-- (commit)', state: 'committed' },
+          { id: 'f243', label: '#43 add-credit (repair)', state: 'repair' },
+        ],
+        note: 'Le read-repair s’assure que la région rejointe aligne son suffixe sur la décision globale.',
+      },
+    ],
+  },
+]
+
+export const quorumSteps = [
+  'Le client écrit via un leader, qui journalise en local avant d’émettre aux pairs.',
+  'Chaque follower persiste puis accuse réception ; on agrège les ACKs.',
+  'Quand W répliques acquiescent, le leader confirme la réussite.',
+  'Les lectures doivent interroger R répliques ; si R + W > N, un chevauchement garantit la fraîcheur.',
+]
+
+# Réplication et cohérence
+
+Répliquer les données sur plusieurs nœuds améliore la tolérance aux pannes, réduit la latence perçue par l’utilisateur et autorise des mises à jour en continu pendant les opérations de maintenance. Mais chaque copie supplémentaire accroît le coût de coordination. Il faut décider quand une écriture devient visible, comment gérer les lectures concurrentes et quelles garanties d’ordre sont nécessaires pour préserver les invariants métiers.
+
+## Pourquoi répliquer ?
+
+- **Disponibilité** : la panne isolée d’un nœud n’interrompt pas le service ; les clients peuvent continuer à lire et, parfois, à écrire.
+- **Latence** : desservir une région depuis le datacenter le plus proche nécessite des répliques géographiquement distribuées.
+- **Débit** : les lectures peuvent être réparties entre plusieurs nœuds ; certaines architectures autorisent même les écritures concurrentes.
+- **Maintenance sereine** : on peut retirer un nœud pour le mettre à jour sans arrêter la plateforme.
+
+Ces avantages se payent en complexité. Pour les maîtriser, on introduit des modèles de cohérence et des protocoles de diffusion adaptés au besoin fonctionnel.
+
+## Choisir son modèle de cohérence
+
+| Modèle | Garantie | Quand l’utiliser |
+| --- | --- | --- |
+| Cohérence forte (linéarisable) | Chaque opération paraît s’exécuter instantanément et de façon globale | Invariants critiques (stocks, argent) |
+| Cohérence séquentielle | Toutes les répliques partagent le même ordre, mais sans contrainte de temps réel | Flux d’événements ordonnés, journaux |
+| Cohérence causale | Les dépendances sont respectées, les événements concurrents peuvent être réordonnés | Réseaux sociaux, collaboration |
+| Cohérence éventuelle | Toute mise à jour finira par être visible partout | Caches, profils, méta-données |
+
+Une architecture moderne combine souvent plusieurs modèles : commandes financières linéarisables, mais profils utilisateur servis en cohérence causale via un CDN.
+
+## Quorums R/W — visualisation
+
+<QuorumSimulator />
+
+Les quorums généralisent les lectures/écritures majoritaires : on choisit deux entiers `R` et `W` (nombre de répliques consultées respectivement par les lectures et écritures) tels que `R + W > N`. Ce recouvrement garantit qu’au moins une réplique retournera la dernière écriture confirmée. Les valeurs courantes `R = 2`, `W = 2` pour `N = 3` assurent un équilibre disponibilité/cohérence.
+
+<StepByStepAnimation steps={quorumSteps}>
+  <div>
+    Le client contacte un coordinateur (leader ou nœud choisi). L’écriture est tamponnée localement pour ne pas être perdue.
+  </div>
+  <div>
+    Les followers persistant l’item répondent. Un timeout entraînera une nouvelle tentative ou un changement de leader.
+  </div>
+  <div>
+    Dès que `W` confirmations arrivent, l’écriture est considérée comme durable : on répond au client.
+  </div>
+  <div>
+    Une lecture interroge `R` répliques ; on combine les réponses pour choisir la version la plus récente, parfois avec un read-repair.
+  </div>
+</StepByStepAnimation>
+
+<Callout type="info" title="Write concern vs durabilité">
+  Dans MongoDB ou Cassandra, on peut répondre au client dès que les données sont journalisées (write concern) puis laisser la réplication se terminer en arrière-plan. Cela améliore la latence mais augmente le risque de rollback si le leader tombe immédiatement après.
+</Callout>
+
+## Animation : propagation d’une écriture
+
+<ReplicaTimelineAnimation steps={replicaSteps} />
+
+Cette animation illustre la vie d’une écriture dans un cluster inspiré de Raft : append local, diffusion, quorum, partition puis réparation. Trois points clefs :
+
+1. **Commit ≠ réplication totale** : tant que le quorum est atteint, une réplique en retard peut rattraper plus tard.
+2. **Promotion contrôlée** : une région isolée ne doit pas devenir leader si elle ne peut garantir un quorum global ; sinon, des écritures conflictuelles apparaissent.
+3. **Réparation explicite** : read-repair, anti-entropy ou streaming de snapshots permettent de réaligner les suffixes journaux.
+
+## Types CRDT et convergence sans coordination
+
+Les CRDT (Conflict-free Replicated Data Types) reposent sur des opérations commutatives, associatives et idempotentes. Chaque réplique peut appliquer localement une mutation puis réconcilier via une fonction de fusion déterministe.
+
+<CRDTCounter />
+
+Le compteur PN (Positive/Negative counter) maintient deux vecteurs : un pour les incréments et un pour les décréments. La fusion combine chaque composante via un maximum, garantissant que l’on conserve la contribution la plus récente de chaque réplique. Ce principe s’applique à des structures plus riches (ensembles add-only OR-Set, cartes à versionnage, G-Counters, etc.).
+
+<Callout type="warning" title="Attention à la taille des métadonnées">
+  Les CRDT stockent souvent un identifiant par nœud actif. Dans un cluster très dynamique, ces métadonnées gonflent. On limite cette croissance via des compactages périodiques, des délégations (delta-state) ou des mécanismes de garbage collection logique.
+</Callout>
+
+## Stratégies de convergence et patterns d’architecture
+
+- **Read-repair** : en lecture, si deux répliques retournent des versions différentes, on met la plus fraîche à jour sur-le-champ.
+- **Anti-entropy** : synchronisations périodiques pair-à-pair (gossip) qui comparent des résumés (Merkle trees, vector clocks puissants) pour envoyer seulement les différences.
+- **Change data capture** : capturer les écritures via un journal binaire (binlog) puis les rejouer vers des répliques analytiques ou des caches éventuels.
+- **Leaderless writes** : certains systèmes (Dynamo, Cassandra) autorisent l’écriture sur n’importe quel nœud ; ce sont les mécanismes de quorum et de résolution de conflits qui assurent la convergence.
+- **Écriture multi-région** : utiliser des CRDT ou une enveloppe transactionnelle globale (Spanner, Calvin) selon le budget de latence acceptable.
+
+## Bonnes pratiques opérationnelles
+
+- Qualifier chaque donnée métier : nécessite-t-elle une cohérence forte, causale, ou une simple convergence ? Ajuster le protocole en conséquence.
+- Mesurer la **staleness** : suivre le retard moyen/maximal entre répliques (lag) pour déclencher alertes et actions correctives.
+- Automatiser les réparations : scripts d’anti-entropy, promote/demote orchestrés, tests de reprise claire.
+- Documenter les scénarios de rollback : comment annuler une écriture confirmée uniquement sur un quorum local ?
+- Tester en mode chaos : injecter partitions, latence, gigue pour valider les hypothèses de cohérence.
+
+## Quiz
+
+<Quiz
+  question="Quel paramètre garantit qu’une lecture voit toujours la dernière écriture confirmée dans un système à quorums ?"
+  choices={[
+    'R + W > N',
+    'R = W',
+    'W = 1',
+  ]}
+  answerIndex={0}
+  explanation="Le recouvrement entre lectures (R) et écritures (W) assure qu’au moins une réplique consultée a participé à la dernière écriture durable."
+/>

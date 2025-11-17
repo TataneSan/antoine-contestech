@@ -1,0 +1,60 @@
+# Accessibilité (A11y)
+
+L’accessibilité n’est pas une option. Elle garantit que l’interface est utilisable au clavier, compréhensible par les lecteurs d’écran et confortable pour des profils variés. Une page plus accessible est aussi plus robuste: sémantique claire, états visibles, erreurs annoncées.
+
+Concentrez‑vous d’abord sur trois axes concrets: l’ordre de tabulation et la visibilité du focus, le couplage des libellés aux champs, et des alternatives textuelles pertinentes. Respectez les préférences de l’utilisateur (réduction des animations, thème) et gardez un contraste suffisant.
+
+## Modal accessible: de l’ouverture à la fermeture
+
+Voici les éléments indispensables: un titre référencé par <code>aria-labelledby</code>, un <code>aria-modal</code> sur le conteneur, un focus donné à un élément interactif à l’ouverture, la restitution du focus à l’élément déclencheur à la fermeture, et un « focus trap » pour éviter de sortir du modal au clavier.
+
+### Animation: cycle d’un modal accessible
+
+<StepByStepAnimation
+  steps={[
+    'Ouvrir',
+    'Annoncer',
+    'Piéger le focus',
+    'Échapper',
+    'Restituer le focus',
+  ]}
+>
+  <div>
+    Le bouton « Ouvrir » déclenche l’affichage du modal; on mémorise l’élément actif pour y revenir ensuite.
+  </div>
+  <div>
+    Le conteneur reçoit <code>role="dialog"</code>, <code>aria-modal="true"</code> et <code>aria-labelledby</code> pointant vers le titre. Le focus va sur le premier champ utile.
+  </div>
+  <div>
+    La navigation au clavier reste confinée au modal (focus trap). Le cycle Tab/Shift+Tab ne sort pas de la boîte de dialogue.
+  </div>
+  <div>
+    La touche Échap ferme le modal. Le bouton « Fermer » a un libellé textuel; évitez les icônes sans <code>aria-label</code>.
+  </div>
+  <div>
+    Après fermeture, le focus revient au bouton qui a ouvert le modal. Les lecteurs d’écran ne « voient » plus le contenu masqué.
+  </div>
+</StepByStepAnimation>
+
+Exemple de structure minimale:
+
+```html
+<button id="open">Ouvrir</button>
+<div role="dialog" aria-modal="true" aria-labelledby="title">
+  <h2 id="title">Paramètres</h2>
+  <button aria-label="Fermer">×</button>
+  <form>
+    <label for="name">Nom</label>
+    <input id="name" />
+    <button>Valider</button>
+  </form>
+  <!-- focus trap: gérer Tab/Shift+Tab pour boucler dans le dialog -->
+  <!-- restituer le focus à #open à la fermeture -->
+  <!-- masquer l’arrière-plan aux AT: aria-hidden sur le reste de la page tant que le modal est ouvert -->
+</div>
+```
+
+Erreurs fréquentes à éviter: des <code>div</code> cliquables sans rôle et sans clavier; des placeholders utilisés à la place de vrais labels; des messages d’erreur uniquement colorés sans texte explicite; des animations lourdes non désactivables malgré <code>prefers-reduced-motion</code>.
+
+Mini‑exercice: créez un petit modal qui s’ouvre au clavier et respecte les points ci‑dessus. Vérifiez au Tab que le focus ne s’échappe pas et que la touche Échap fonctionne.
+

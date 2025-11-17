@@ -1,0 +1,271 @@
+import { SequenceDiagram } from '@/components/SequenceDiagram'
+
+# Authentification et sessions
+
+Stockez des mots de passe hashés (Argon2 ou bcrypt, salés), choisissez des paramètres de coût adaptés et migrez‑les avec le temps. Limitez les tentatives et journalisez les accès. Côté session, servez des cookies `HttpOnly`/`Secure`/`SameSite` et renouvelez l’identifiant après authentification pour éviter la fixation de session.
+
+Les JWT permettent un mode stateless pratique mais exigent de penser la révocation. Une rotation de refresh tokens avec liste de révocation évite de confondre simplicité et sécurité. Les cookies en front doivent être protégés contre XSS/CSRF; les tokens en stockage Web ne le sont pas. Préférez des sessions côté serveur pour les applications sensibles et gardez les durées de vie raisonnables.
+
+Mini‑exercice: écrivez un flux “login” qui bloque après 5 tentatives ratées pendant 15 minutes, renouvelle l’identifiant de session à la connexion, et invalide les sessions actives lors d’un changement de mot de passe.
+
+### Flows: login sécurisé et OAuth2/OIDC
+
+<CompactFlow
+  color="emerald"
+  steps={[
+    { title: 'Limiter', caption: '5 essais/15min ; backoff' },
+    { title: 'Vérifier', caption: 'Hash (Argon2/bcrypt) ; timing safe' },
+    { title: 'Renouveler', caption: 'Rotation id de session (anti-fixation)' },
+    { title: 'Émettre', caption: 'Set-Cookie HttpOnly; Secure; SameSite' },
+    { title: 'Auditer', caption: 'Logs structurés + traceId' },
+  ]}
+/>
+
+<CompactFlow
+  color="violet"
+  steps={[
+    { title: 'Authorize', caption: 'Code + PKCE (S256)' },
+    { title: 'Échanger', caption: 'code ↔ {AT, RT}' },
+    { title: 'Accéder', caption: 'Bearer AT (aud/iss/exp valides)' },
+    { title: 'Rotater', caption: 'Refresh rotation + révocation' },
+    { title: 'Sécuriser', caption: 'Scopes minimaux ; durées courtes' },
+  ]}
+/>
+
+<PulseGlow color="rose">
+  <ul>
+    <li>Sessions sensibles: cookies HttpOnly/Secure/SameSite + rotation d’ID à la connexion.</li>
+    <li>JWT: <code>aud</code>/<code>iss</code> stricts, <code>exp</code> courts, scopes minimaux, révocation via rotation de RT.</li>
+    <li>Lockout: 5 tentatives/15min, backoff, captcha si nécessaire, alerte sur anomalies.</li>
+  </ul>
+</PulseGlow>
+
+## Diagrammes: deux modèles d’auth
+
+<SequenceDiagram
+  lanes={["Client", "BFF/API", "Store session"]}
+  messages={[
+    { from: 'Client', to: 'BFF/API', label: 'POST /login (email, pwd)', color: 'blue' },
+    { from: 'BFF/API', to: 'Store session', label: 'Créer session (id→userId)' },
+    { from: 'BFF/API', to: 'Client', label: 'Set‑Cookie sid; HttpOnly; SameSite' },
+    { from: 'Client', to: 'BFF/API', label: 'GET /me (cookie sid)' },
+  ]}
+/>
+
+<SequenceDiagram
+  lanes={["SPA", "AuthZ Server", "API"]}
+  messages={[
+    { from: 'SPA', to: 'AuthZ Server', label: 'Code + PKCE (authorize)', color: 'emerald' },
+    { from: 'SPA', to: 'AuthZ Server', label: 'Échange code↔token (code_verifier)' },
+    { from: 'SPA', to: 'API', label: 'GET /me (Bearer AT)' },
+    { from: 'API', to: 'SPA', label: '200' },
+  ]}
+/>
+
+### Bonnes pratiques clés
+
+<MotionFadeIn>
+  <ul>
+    <li>Hashage robuste (Argon2/bcrypt) avec paramètres de coût révisés dans le temps (migration progressive).</li>
+    <li>Renouvellement de l’identifiant de session après authentification pour éviter la fixation de session.</li>
+    <li>Cookies de session <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax/Strict</code>; durée raisonnable; rotation en cas de suspicion.</li>
+    <li>JWT : <code>exp</code> court; validation d’audience (<code>aud</code>) et d’émetteur (<code>iss</code>); <code>scope</code> minimal; révocation via rotation de refresh + liste.</li>
+    <li>Limiter les tentatives (5/15 min), backoff, captchas si nécessaire; journaux structurés et alerte en cas d’activité anormale.</li>
+  </ul>
+</MotionFadeIn>
+
+### Rotation de refresh tokens (stateless)
+
+<SequenceDiagram
+  lanes={["Client", "AuthZ", "API"]}
+  messages={[
+    { from: 'Client', to: 'AuthZ', label: 'POST /token (code_verifier)', color: 'blue' },
+    { from: 'AuthZ', to: 'Client', label: '200 { AT, RT }', color: 'emerald' },
+    { from: 'Client', to: 'API', label: 'GET /me (Bearer AT)' },
+    { from: 'API', to: 'Client', label: '200' },
+    { from: 'Client', to: 'AuthZ', label: 'POST /token (refresh_token)', color: 'violet' },
+    { from: 'AuthZ', to: 'Client', label: '200 { new AT, new RT } (rotate & revoke)' },
+    { from: 'Client', to: 'API', label: 'GET /protected (Bearer new AT)' },
+    { from: 'API', to: 'Client', label: '200' },
+  ]}
+/>
+
+## Exemples de code pratiques
+
+### Renouvellement d’ID de session (Express/Node)
+
+```ts
+import session from 'express-session'
+import type { Request, Response } from 'express'
+import argon2 from 'argon2'
+import RedisStore from 'connect-redis'
+import { redis } from './redis'
+
+export async function login(req: Request, res: Response) {
+  const { email, password } = req.body
+  const user = await usersRepo.findByEmail(email)
+  if (!user) return res.status(401).end()
+  const ok = await argon2.verify(user.passwordHash, password)
+  if (!ok) return res.status(401).end()
+
+  // Anti-fixation: régénérer l'ID de session après auth
+  req.session.regenerate((err) => {
+    if (err) return res.status(500).end()
+    req.session.userId = user.id
+    // Optionnel: attacher des métadonnées d'audit
+    req.session.ip = req.ip
+    req.session.ua = req.get('user-agent')
+    res.json({ ok: true })
+  })
+}
+
+// Middleware de session (flags cookies importants)
+app.use(session({
+  secret: process.env.SESSION_SECRET!,
+  name: 'sid',
+  cookie: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',         // 'strict' pour applis très sensibles
+    maxAge: 1000 * 60 * 30,  // 30 min
+  },
+  rolling: true,             // prolonge l'expiration sur activité
+  resave: false,
+  saveUninitialized: false,
+  store: new RedisStore({ client: redis }),
+}))
+```
+
+### Validation JWT robuste côté API (JOSE)
+
+```ts
+import { jwtVerify, createRemoteJWKSet } from 'jose'
+
+const issuer = 'https://auth.example.com'
+const audience = 'my-api'
+const JWKS = createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`))
+
+export async function authenticateBearer(token: string) {
+  const { payload, protectedHeader } = await jwtVerify(token, JWKS, {
+    algorithms: ['RS256'],
+    issuer,
+    audience,
+    maxTokenAge: '10m', // limite l'âge effectif du token
+  })
+
+  // Révocation par jti (ex: rotation de refresh compromise)
+  if (!payload.jti) throw new Error('missing jti')
+  const revoked = await redis.sIsMember('revoked:jti', payload.jti)
+  if (revoked) throw new Error('revoked')
+
+  return { sub: payload.sub!, scope: payload.scope ?? '', kid: protectedHeader.kid }
+}
+```
+
+<Callout type="warning" title="Stockage côté navigateur">
+  Ne stockez pas des tokens sensibles (AT/RT) dans <code>localStorage</code> ou <code>sessionStorage</code> (XSS). Préférez un cookie <code>HttpOnly</code> + <code>Secure</code> + <code>SameSite</code> pour les RT, et un AT court en mémoire (BFF conseillé).
+</Callout>
+
+### CSRF: double-submit cookie + en-tête personnalisée
+
+```ts
+import crypto from 'node:crypto'
+import cookieParser from 'cookie-parser'
+app.use(cookieParser())
+
+// Émettre un cookie CSRF non HttpOnly + renvoyer la valeur (optionnel)
+app.get('/csrf', (req, res) => {
+  const token = crypto.randomUUID()
+  res.cookie('csrf', token, {
+    httpOnly: false, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/'
+  })
+  res.json({ token })
+})
+
+// Vérification sur endpoints mutateurs
+function requireCsrf(req, res, next) {
+  const tokenCookie = req.cookies['csrf']
+  const tokenHeader = req.get('x-csrf-token')
+  if (!tokenCookie || tokenCookie !== tokenHeader) return res.status(403).end()
+  next()
+}
+app.post('/profile', requireCsrf, updateProfile)
+```
+
+<Details>
+  <summary>Pourquoi SameSite=Lax suffit souvent ?</summary>
+  Les navigateurs ne joignent pas les cookies <em>cross-site</em> lors de la plupart des requêtes de navigation si <code>SameSite=Lax</code>. Des cas bord (téléchargements, anciennes versions) existent : combinez avec un jeton anti‑CSRF applicatif.
+</Details>
+
+## Quiz éclair
+
+<Quiz
+  question="Où stocker un refresh token côté navigateur pour une appli sensible ?"
+  choices={[
+    "localStorage",
+    "Cookie HttpOnly+Secure+SameSite",
+    "sessionStorage",
+    "Dans l’URL"
+  ]}
+  answerIndex={1}
+  explanation="Les RT doivent être inaccessibles au JS (HttpOnly), uniquement envoyés sur HTTPS (Secure) et protégés contre le cross-site par SameSite."
+/>
+
+<Quiz
+  question="Quelles validations minimales pour accepter un JWT côté API ?"
+  choices={[
+    "exp uniquement",
+    "Signature + iss/aud + exp/nbf + alg attendu",
+    "sub et scope",
+    "alg=none si réseau interne"
+  ]}
+  answerIndex={1}
+  explanation="Vérifiez la signature avec la bonne clé/algorithme, l’émetteur (iss), l’audience (aud), l’expiration (exp), éventuellement nbf, et refusez les alg inattendus."
+/>
+
+## Checklist déploiement auth
+
+<MotionFadeIn>
+  <ul>
+    <li>Hashage Argon2/bcrypt avec paramètres de coût revus régulièrement; migration progressive.</li>
+    <li>Rotation d’ID de session à la connexion; cookie <code>HttpOnly</code>/<code>Secure</code>/<code>SameSite</code> configuré.</li>
+    <li>Lockout: 5 tentatives/15 min, backoff; alertes sur anomalies.</li>
+    <li>JWT: <code>iss</code>/<code>aud</code> stricts, <code>exp</code> courts, <code>scope</code> minimal, liste de révocation par <code>jti</code>.</li>
+    <li>Flux OAuth2: PKCE (S256), rotation des refresh tokens, liste de révocation, durées de vie courtes.</li>
+    <li>Anti‑CSRF: SameSite + jeton applicatif sur requêtes mutatrices.</li>
+    <li>Journaux structurés: traceId corrélé, événements de sécurité (login, reset pwd, changement MFA).</li>
+  </ul>
+</MotionFadeIn>
+
+## Erreurs fréquentes à éviter
+
+<Callout type="danger">
+  <ul>
+    <li>Conserver des tokens dans <code>localStorage</code> (XSS) ou les mettre dans des URLs (logs, referer).</li>
+    <li>Accepter n’importe quel <code>alg</code> dans les JWT ou ne pas valider <code>iss</code>/<code>aud</code>.</li>
+    <li>Ne pas régénérer la session après login (fixation de session).</li>
+    <li>Ne pas prévoir de révocation/rotation des refresh tokens.</li>
+  </ul>
+</Callout>
+
+## Mot de passe oublié (flow minimal)
+
+<CompactFlow
+  color="amber"
+  steps={[
+    { title: 'Demander', caption: 'POST /forgot (email)' },
+    { title: 'Émettre', caption: 'Jeton signé court (single-use)' },
+    { title: 'Vérifier', caption: 'GET /reset?token=… (aud/exp)' },
+    { title: 'Changer', caption: 'POST /reset (nouveau hash)' },
+    { title: 'Invalider', caption: 'Révoquer sessions + RT' },
+  ]}
+/>
+
+<Details>
+  <summary>Correction guidée de l’exercice</summary>
+  <ol>
+    <li>Compteur par identité+IP (Redis) avec fenêtre glissante (5/15 min) et backoff.</li>
+    <li>Après succès, <strong>regenerate</strong> la session puis associer <code>userId</code> et émettre le cookie.</li>
+    <li>Sur changement de mot de passe, supprimer les sessions serveur et ajouter les <code>jti</code> actifs à la liste de révocation.</li>
+  </ol>
+</Details>
