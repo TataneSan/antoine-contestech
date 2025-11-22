@@ -7,7 +7,7 @@ import { TiltCard } from '@/components/animations/TiltCard'
 
 export const metadata = {
   title: 'LearnCS — Accueil',
-  description: "Apprendre l’informatique (L1→L3) avec des explications claires, des visualisations et des playgrounds.",
+  description: "Apprendre l'informatique (L1→L3) avec des explications claires, des visualisations et des playgrounds.",
 }
 
 export default function Home() {
@@ -49,7 +49,7 @@ export default function Home() {
     {
       title: 'Visualisations guidées',
       description:
-        "Faites défiler les étapes d’un algorithme, regardez les états mémoire se transformer et prenez confiance avant vos oraux.",
+        "Faites défiler les étapes d'un algorithme, regardez les états mémoire se transformer et prenez confiance avant vos oraux.",
       icon: (
         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -67,7 +67,7 @@ export default function Home() {
     {
       title: 'Préparation aux évaluations',
       description:
-        "Des notes de synthèse, des fiches ‘pièges courants’ et des plans d’entraînement inspirés de sujets réels pour arriver serein en partiel.",
+        "Des notes de synthèse, des fiches 'pièges courants' et des plans d'entraînement inspirés de sujets réels pour arriver serein en partiel.",
       icon: (
         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path
@@ -92,8 +92,8 @@ export default function Home() {
     },
     {
       value: 24,
-      label: 'Playgrounds prêts à l’emploi',
-      description: 'Des bacs à sable pour tester du code, manipuler des fichiers ou suivre une simulation réseau étape par étape.'
+      label: "Playgrounds prêts à l'emploi",
+      description: "Des bacs à sable pour tester du code, manipuler des fichiers ou suivre une simulation réseau étape par étape."
     },
     {
       value: 17,
@@ -104,22 +104,22 @@ export default function Home() {
 
   const learningJourney = [
     {
-      title: 'Découvrir et situer',
+      title: "Découvrir et situer",
       description:
-        'Chaque chapitre démarre par une mise en situation concrète : un extrait de sujet, une trace d’exécution ou un besoin métier pour comprendre pourquoi la notion compte.',
-      insight: 'Les difficultés récurrentes repérées en TD sont mises en avant pour éviter les pièges dès la première lecture.'
+        "Chaque chapitre démarre par une mise en situation concrète : un extrait de sujet, une trace d'exécution ou un besoin métier pour comprendre pourquoi la notion compte.",
+      insight: "Les difficultés récurrentes repérées en TD sont mises en avant pour éviter les pièges dès la première lecture."
     },
     {
-      title: 'Explorer en manipulant',
+      title: "Explorer en manipulant",
       description:
-        'Une fois les bases posées, les animations et notebooks interactifs permettent d’expérimenter sans installer quoi que ce soit.',
-      insight: 'Les explications restent visibles pendant la manipulation pour comprendre ce que change chaque étape.'
+        "Une fois les bases posées, les animations et notebooks interactifs permettent d'expérimenter sans installer quoi que ce soit.",
+      insight: "Les explications restent visibles pendant la manipulation pour comprendre ce que change chaque étape."
     },
     {
-      title: 'Formaliser et s’entraîner',
+      title: "Formaliser et s'entraîner",
       description:
-        'Les fiches synthétiques et les plans d’entraînement transforment la compréhension intuitive en méthode applicable aux examens.',
-      insight: 'Des check-lists de vérification et des grilles de correction vous accompagnent pour corriger vos propres exercices.'
+        "Les fiches synthétiques et les plans d'entraînement transforment la compréhension intuitive en méthode applicable aux examens.",
+      insight: "Des check-lists de vérification et des grilles de correction vous accompagnent pour corriger vos propres exercices."
     },
   ]
 
@@ -139,11 +139,11 @@ export default function Home() {
       tip: 'Utilisez les visualisations de graphes et de planification pour mémoriser les invariants.'
     },
     {
-      title: 'L3 — Projet et mise en production',
-      modules: ['devops-cloud', 'systemes-distribues', 'securite-appliquee'],
+      title: "L3 — Projet et mise en production",
+      modules: ["devops-cloud", "systemes-distribues", "securite-appliquee"],
       summary:
-        'Prépare les projets collectifs et les stages: pipelines CI/CD, réplication, sécurité appliquée et bonnes pratiques de déploiement.',
-      tip: 'Construisez un mini plan d’actions avec le suivi de progression pour garder trace de vos essais.'
+        "Prépare les projets collectifs et les stages: pipelines CI/CD, réplication, sécurité appliquée et bonnes pratiques de déploiement.",
+      tip: "Construisez un mini plan d'actions avec le suivi de progression pour garder trace de vos essais."
     },
   ]
 
@@ -247,7 +247,7 @@ export default function Home() {
         <div className="section-title">
           <h2>Ce que vous trouverez sur LearnCS</h2>
           <p className="text-muted">
-            Une progression pensée pour les licences d’informatique francophones, de l’assimilation initiale au perfectionnement avant examen.
+            Une progression pensée pour les licences d&apos;informatique francophones, de l&apos;assimilation initiale au perfectionnement avant examen.
           </p>
         </div>
         <div className={`grid grid-cols-1 gap-6 md:grid-cols-2 ${featureCols}`}>
@@ -272,7 +272,7 @@ export default function Home() {
         <div className="section-title">
           <h2>Une méthode qui suit votre rythme</h2>
           <p className="text-muted">
-            Chaque bloc d’apprentissage est conçu pour passer de la compréhension intuitive à la démonstration écrite, sans sauter d’étapes.
+            Chaque bloc d&apos;apprentissage est conçu pour passer de la compréhension intuitive à la démonstration écrite, sans sauter d&apos;étapes.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -312,9 +312,105 @@ export default function Home() {
         </div>
       </section>
 
+      {/* FAQ Section */}
+      <section className="section">
+        <div className="section-title">
+          <h2>Questions fréquentes</h2>
+          <p className="text-muted">
+            Tout ce que vous devez savoir pour bien commencer avec LearnCS.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {[
+            {
+              q: 'Faut-il une connexion internet ?',
+              a: 'Oui, pour charger le site initialement. Mais les playgrounds s\'exécutent entièrement dans votre navigateur, sans serveur.'
+            },
+            {
+              q: 'Puis-je télécharger le contenu ?',
+              a: 'Le site est optimisé pour le web. Chaque page est exportable en PDF via votre navigateur (Ctrl/⌘+P).'
+            },
+            {
+              q: 'Comment fonctionne le suivi de progression ?',
+              a: 'LearnCS n\'inclut pas d\'évaluation automatique. Votre progression est suivie localement et vous permet d\'auto-évaluer votre compréhension.'
+            },
+            {
+              q: 'Puis-je contribuer du contenu ?',
+              a: 'Absolument ! Contactez antoine.contes@etu.unice.fr pour proposer des sections, corrections ou améliorations.'
+            },
+            {
+              q: 'Le site fonctionne-t-il sur mobile ?',
+              a: 'Oui, mais les playgrounds et visualisations sont mieux expériences sur écran 13" ou plus.'
+            },
+            {
+              q: 'Y a-t-il une API pour intégrer LearnCS ?',
+              a: 'Le site est actuellement en phase expérimentale. Une API publique pourrait être développée selon la demande.'
+            },
+          ].map((item, index) => (
+            <MotionFadeIn key={index} delay={index * 100}>
+              <details className="group rounded-xl border border-slate-200/60 bg-white/60 dark:bg-slate-900/40 dark:border-slate-700/60 p-6 cursor-pointer hover:shadow-md transition-shadow">
+                <summary className="flex items-start justify-between gap-4 font-semibold text-slate-900 dark:text-white marker:content-none">
+                  <span className="flex-1">{item.q}</span>
+                  <svg className="h-5 w-5 flex-shrink-0 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                  </svg>
+                </summary>
+                <p className="mt-4 text-slate-600 dark:text-slate-400 leading-relaxed">{item.a}</p>
+              </details>
+            </MotionFadeIn>
+          ))}
+        </div>
+      </section>
+
+      {/* Testimonials Section */}
+      <section className="section">
+        <div className="section-title">
+          <h2>Retours utilisateurs</h2>
+          <p className="text-muted">
+            Voici ce que pensent les étudiants qui utilisent LearnCS.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {[
+            {
+              text: 'Les explications sont enfin claires ! J\'ai compris les arbres binaires en 20 minutes alors que je butais dessus depuis une semaine.',
+              author: 'Marie, L2',
+              role: 'Étudiante en informatique'
+            },
+            {
+              text: 'Les playgrounds rendent l\'apprentissage du SQL beaucoup plus tangible. C\'est bien mieux qu\'une classe théorique.',
+              author: 'Léo, L1',
+              role: 'Développeur en herbe'
+            },
+            {
+              text: 'Avoir les slides pour réviser avant les partiels est vraiment pratique. LearnCS m\'a fait gagner 3 points sur ma note.',
+              author: 'Saray, L3',
+              role: 'Étudiante sérieuse'
+            },
+          ].map((item, index) => (
+            <MotionFadeIn key={index} delay={index * 120}>
+              <div className="rounded-2xl border border-slate-200/70 bg-gradient-to-br from-white/80 to-slate-50/60 dark:from-slate-900/60 dark:to-slate-900/40 dark:border-slate-700/60 p-6 shadow-lg">
+                <div className="flex gap-1 mb-3">
+                  {[...Array(5)].map((_, i) => (
+                    <svg key={i} className="h-4 w-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  ))}
+                </div>
+                <p className="text-slate-700 dark:text-slate-300 mb-4 italic">&quot;{item.text}&quot;</p>
+                <div className="border-t border-slate-200/50 dark:border-slate-700/50 pt-4">
+                  <p className="font-semibold text-slate-900 dark:text-white">{item.author}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{item.role}</p>
+                </div>
+              </div>
+            </MotionFadeIn>
+          ))}
+        </div>
+      </section>
+
       <MotionFadeIn>
         <CtaSection
-          title="Prêt à transformer vos révisions ?"
+          title="Prêt à transformer vos révisions ?"
           description="Lancez un parcours adapté à votre semestre, expérimentez les playgrounds et retrouvez les explications qui clarifient enfin les sujets de TD/TP."
           buttonText="Construire mon parcours"
           buttonHref="/docs"

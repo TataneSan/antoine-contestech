@@ -606,14 +606,14 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/boucles#exercices",
     "title": "Exercices",
-    "snippet": "- Somme des nombres de 1 à N (avec `range`)."
+    "snippet": "Ces exercices vous permettront de mettre en pratique les différentes formes de boucles et de contrôle de flux :"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/boucles#comprhensions-et-gnrateurs",
     "title": "Compréhensions et générateurs",
-    "snippet": "- List/dict/set comprehensions pour créer des collections de manière déclarative et lisible."
+    "snippet": "Les compréhensions de listes, de dictionnaires et d'ensembles permettent de créer des collections de manière déclarative et lisible. Cette approche rend le code plus expressif e…"
   },
   {
     "type": "heading",
@@ -627,42 +627,42 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/exceptions#exercices",
     "title": "Exercices",
-    "snippet": "- Écrire un parseur robuste pour des lignes `a;b;c` (skip lignes invalides, rapport d’erreurs)."
+    "snippet": "Ces exercices vous permettront de pratiquer la gestion robuste des exceptions :"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/exceptions#piges-frquents",
     "title": "Pièges fréquents",
-    "snippet": "- `except Exception:` trop large masque des bugs; préférez des exceptions précises."
+    "snippet": "Plusieurs pièges classiques guettent les développeurs lors de la gestion des exceptions. Utiliser `except Exception:` de manière trop large peut masquer des bugs réels en interc…"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/exceptions#danger-return-dans-finally",
     "title": "Danger: `return` dans `finally`",
-    "snippet": "Règle simple: ne pas retourner depuis `finally`. Faites les nettoyages, puis laissez l’exception remonter."
+    "snippet": "Règle simple : ne jamais retourner une valeur depuis `finally`. Effectuez les nettoyages nécessaires, puis laissez l'exception remonter naturellement vers l'appelant."
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/exceptions#relancer-proprement",
     "title": "Relancer proprement",
-    "snippet": ""
+    "snippet": "Lorsque vous interceptez une exception pour ajouter du contexte, utilisez le chaînage avec `from` pour préserver la trace complète de l'erreur d'origine :"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/exceptions#nettoyages-et-context-managers",
     "title": "Nettoyages et context managers",
-    "snippet": "Utilisez `with` pour garantir la fermeture/libération:"
+    "snippet": "Les context managers, utilisés avec l'instruction `with`, garantissent automatiquement la fermeture ou la libération des ressources, même en cas d'exception. Cette approche est …"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/exceptions#quiz-clair",
     "title": "Quiz éclair",
-    "snippet": "question=\"Lequel garantit l’exécution même en cas d’exception ?\""
+    "snippet": "question=\"Lequel garantit l'exécution même en cas d'exception ?\""
   },
   {
     "type": "heading",
@@ -676,14 +676,14 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/fichiers#exercices",
     "title": "Exercices",
-    "snippet": "- Lire un CSV simple `a,b,c` et calculer la moyenne de la colonne `c`."
+    "snippet": "Ces exercices vous permettront de pratiquer la manipulation de fichiers dans différents formats :"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/fichiers#piges-frquents",
     "title": "Pièges fréquents",
-    "snippet": "- Oublier l’encodage explicite (`utf-8`) → caractères corrompus selon plateforme."
+    "snippet": "Plusieurs erreurs classiques peuvent compromettre la fiabilité de la manipulation de fichiers. Oublier de spécifier explicitement l'encodage (par exemple `utf-8`) peut conduire …"
   },
   {
     "type": "heading",
@@ -697,7 +697,7 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/fonctions#rcursion",
     "title": "Récursion",
-    "snippet": ""
+    "snippet": "La récursion est une technique où une fonction s'appelle elle-même pour résoudre un problème en le décomposant en sous-problèmes plus simples. C'est une approche élégante pour d…"
   },
   {
     "type": "heading",
@@ -718,42 +718,42 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/fonctions#exercices",
     "title": "Exercices",
-    "snippet": "- Écrire `pgcd(a,b)` (algorithme d’Euclide)."
+    "snippet": "Ces exercices vous permettront de pratiquer la conception et l'implémentation de fonctions :"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/fonctions#solutions-exemples",
     "title": "Solutions (exemples)",
-    "snippet": "- Implémenter un décorateur pour mesurer le temps d'exécution d'une fonction."
+    "snippet": ""
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/fonctions#piges-frquents",
     "title": "Pièges fréquents",
-    "snippet": "Valeurs par défaut mutables:"
+    "snippet": "Un piège classique en Python concerne l'utilisation de valeurs par défaut mutables. Lorsqu'une valeur par défaut est mutable (comme une liste ou un dictionnaire), elle est créée…"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/modules#importer",
     "title": "Importer",
-    "snippet": "- `import module` → accéder via `module.nom`."
+    "snippet": "Python offre plusieurs syntaxes d'import pour accéder aux fonctionnalités définies dans d'autres modules. L'import standard avec `import module` rend accessible tout le contenu …"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/modules#modules-excutables",
     "title": "Modules exécutables",
-    "snippet": ""
+    "snippet": "Un module Python peut servir à la fois de bibliothèque importable et de script exécutable. Le pattern `if __name__ == '__main__':` permet de distinguer ces deux modes d'utilisat…"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/modules#paquets-dossiers",
     "title": "Paquets (dossiers)",
-    "snippet": "- Un paquet est un dossier contenant un `__init__.py` (implicite en Python 3.3+, mais recommandé pour init clair)."
+    "snippet": "Un paquet Python est un répertoire qui contient des modules et potentiellement d'autres paquets, formant ainsi une hiérarchie. Bien que Python 3.3+ reconnaisse automatiquement l…"
   },
   {
     "type": "heading",
@@ -767,14 +767,14 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/modules#bonnes-pratiques",
     "title": "Bonnes pratiques",
-    "snippet": "- Imports en haut de fichier, triés par groupes (stdlib, externes, internes)."
+    "snippet": "Pour maintenir un code propre et maintenable, placez tous les imports en haut du fichier, organisés en trois groupes distincts : la bibliothèque standard, les packages externes …"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/modules#quiz",
     "title": "Quiz",
-    "snippet": "question=\"Où Python cherche‑t‑il un module d’abord ?\""
+    "snippet": "question=\"Où Python cherche‑t‑il un module d'abord ?\""
   },
   {
     "type": "heading",
@@ -809,35 +809,35 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/structures#listes",
     "title": "Listes",
-    "snippet": "Mutables et ordonnées. Opérations: `append`, `pop`, `sort`, slices. Idéales pour des séquences modifiables et des parcours; attention aux insertions en tête (coûteuses)."
+    "snippet": "Les listes en Python sont des structures de données mutables et ordonnées qui constituent l'un des types les plus utilisés du langage. Elles permettent de stocker des séquences …"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/structures#dictionnaires",
     "title": "Dictionnaires",
-    "snippet": "Associatifs clé→valeur (hash table). Itérations: `.items()`, `.keys()`, `.values()`. Clés immuables et hashables. Très performant pour des recherches par clé."
+    "snippet": "Les dictionnaires sont des structures associatives qui établissent une correspondance entre des clés et des valeurs, implémentées sous forme de tables de hachage. Cette architec…"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/structures#ensembles",
     "title": "Ensembles",
-    "snippet": "Non ordonnés, sans doublons. Opérations ensemblistes: union, intersection. Utile pour éliminer des doublons et tester l’appartenance en O(1) amorti."
+    "snippet": "Les ensembles représentent des collections non ordonnées d'éléments uniques, sans aucun doublon. Ils brillent particulièrement dans deux scénarios : l'élimination automatique de…"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/structures#tuples",
     "title": "Tuples",
-    "snippet": "Immuables et ordonnés. Idéal pour des enregistrements de petite taille (p. ex. coordonnées), clés de dict ou retours multiples."
+    "snippet": "Les tuples sont des séquences ordonnées et immuables, souvent utilisées pour représenter des enregistrements de petite taille comme des coordonnées ou des triplets de données. L…"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/structures#piges-frquents",
     "title": "Pièges fréquents",
-    "snippet": "- Valeurs par défaut mutables dans des fonctions (voir chapitre Fonctions)."
+    "snippet": "Deux erreurs classiques guettent les développeurs Python débutants. La première concerne l'utilisation de valeurs par défaut mutables dans les définitions de fonctions, un sujet…"
   },
   {
     "type": "heading",
@@ -851,7 +851,7 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/structures#exercices",
     "title": "Exercices",
-    "snippet": "- Écrire un tri par sélection sur une liste."
+    "snippet": "Ces exercices vous permettront d'approfondir votre maîtrise des différentes structures de données :"
   },
   {
     "type": "heading",
@@ -865,21 +865,21 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/tests#approche-simple-assertions",
     "title": "Approche simple: assertions",
-    "snippet": ""
+    "snippet": "La forme la plus simple de test consiste à utiliser l'instruction `assert` pour vérifier qu'une condition est vraie. Cette approche minimaliste convient aux vérifications rapide…"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/tests#unittest-stdlib",
     "title": "`unittest` (stdlib)",
-    "snippet": "language=\"python\""
+    "snippet": "Le module `unittest` de la bibliothèque standard Python fournit un framework complet pour organiser et exécuter des tests. Les tests s'organisent en classes héritant de `unittes…"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/tests#bonnes-pratiques",
     "title": "Bonnes pratiques",
-    "snippet": "- Cas nominaux + cas limites (0, vide, très grand)."
+    "snippet": "Un bon test unitaire couvre à la fois les cas nominaux (comportement standard) et les cas limites (valeurs nulles, vides, extrêmes ou invalides). Les tests doivent être détermin…"
   },
   {
     "type": "heading",
@@ -921,28 +921,28 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/variables#identit-vs-galit-mutabilit",
     "title": "Identité vs égalité, mutabilité",
-    "snippet": "- Égalité `==` compare les valeurs; identité `is` compare les objets (même adresse logique)."
+    "snippet": "Python distingue l'égalité de valeurs et l'identité d'objets. L'opérateur `==` compare les valeurs de deux objets, tandis que l'opérateur `is` vérifie s'il s'agit du même objet …"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/variables#porte-des-noms-legb",
     "title": "Portée des noms (LEGB)",
-    "snippet": "- Local → Enclosing → Global → Builtins. Éviter `global`/`nonlocal` sauf cas pédagogiques; préférez retourner des valeurs."
+    "snippet": "La résolution des noms en Python suit la règle LEGB : Local, Enclosing, Global, Builtins. Python cherche d'abord dans la portée locale (variables de la fonction courante), puis …"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/variables#nombres-et-oprateurs",
     "title": "Nombres et opérateurs",
-    "snippet": "- Arithmétiques: `+ - * / // % **`"
+    "snippet": "Python propose des opérateurs arithmétiques standard pour manipuler les nombres : addition `+`, soustraction `-`, multiplication `*`, division `/`, division entière `//`, modulo…"
   },
   {
     "type": "heading",
     "moduleId": "prog-python",
     "href": "/modules/prog-python/variables#chanes-de-caractres",
     "title": "Chaînes de caractères",
-    "snippet": "- Concaténation: `'a' + 'b'`"
+    "snippet": "Les chaînes de caractères peuvent être concaténées avec l'opérateur `+`, mais l'interpolation avec les f-strings (`f\"{variable}\"`) est généralement plus lisible et performante. …"
   },
   {
     "type": "heading",
@@ -956,7 +956,7 @@
     "moduleId": "prog-python",
     "href": "/modules/prog-python/variables#exercices",
     "title": "Exercices",
-    "snippet": "- Écrire un programme qui convertit des secondes en `HH:MM:SS`."
+    "snippet": "Ces exercices vous permettront de pratiquer la manipulation des types de base et des conversions :"
   },
   {
     "type": "heading",
@@ -1390,14 +1390,14 @@
     "moduleId": "archi-systemes",
     "href": "/modules/archi-systemes/memoire-cpu#hirarchie-mmoire",
     "title": "Hiérarchie mémoire",
-    "snippet": "La hiérarchie aligne vitesse et capacité: registres, L1, L2, L3, RAM puis disque. La localité temporelle et spatiale rend prévisible le prochain accès, ce que le matériel exploi…"
+    "snippet": "La hiérarchie mémoire équilibre vitesse et capacité à travers plusieurs niveaux : les registres du processeur offrent un accès quasi-instantané, suivis des caches L1, L2 et L3 d…"
   },
   {
     "type": "heading",
     "moduleId": "archi-systemes",
     "href": "/modules/archi-systemes/memoire-cpu#excution",
     "title": "Exécution",
-    "snippet": "Le pipeline, la prédiction de branchement et l’exécution hors‑ordre maintiennent le CPU occupé. Un miss cache profond ou une mauvaise prédiction font chuter l’IPC et gonflent la…"
+    "snippet": "Le pipeline d'instructions, la prédiction de branchement et l'exécution hors-ordre sont des techniques qui maintiennent le processeur constamment occupé. Cependant, un cache-mis…"
   },
   {
     "type": "heading",
@@ -1416,16 +1416,16 @@
   {
     "type": "heading",
     "moduleId": "archi-systemes",
-    "href": "/modules/archi-systemes/memoire-cpu#conseils-perf",
-    "title": "Conseils perf",
-    "snippet": "Les parcours séquentiels et les structures contiguës exploitent naturellement la localité. Groupez les champs accédés ensemble et limitez l’empreinte mémoire « chaude » pour gar…"
+    "href": "/modules/archi-systemes/memoire-cpu#conseils-de-performance",
+    "title": "Conseils de performance",
+    "snippet": "Pour exploiter efficacement la hiérarchie mémoire, privilégiez les parcours séquentiels et les structures de données contiguës qui bénéficient naturellement de la localité spati…"
   },
   {
     "type": "heading",
     "moduleId": "archi-systemes",
-    "href": "/modules/archi-systemes/memoire-cpu#vmtlb-aperu",
-    "title": "VM/TLB (aperçu)",
-    "snippet": "L’adressage virtuel découpe la mémoire en pages (ex: 4K) et le TLB met en cache les traductions virtuel→physique. Un raté TLB est coûteux et s’ajoute aux ratés cache. Des accès …"
+    "href": "/modules/archi-systemes/memoire-cpu#mmoire-virtuelle-et-tlb-aperu",
+    "title": "Mémoire virtuelle et TLB (aperçu)",
+    "snippet": "L'adressage virtuel découpe la mémoire en pages (typiquement 4 Ko) et le TLB met en cache les traductions d'adresses virtuelles vers physiques. Un raté de TLB est coûteux car il…"
   },
   {
     "type": "heading",
@@ -1495,35 +1495,35 @@
     "moduleId": "archi-systemes",
     "href": "/modules/archi-systemes/processus-threads#processus-vs-threads",
     "title": "Processus vs threads",
-    "snippet": "- Processus: espace mémoire séparé, isolation plus forte."
+    "snippet": "Les processus représentent des programmes en cours d'exécution, chacun disposant de son propre espace mémoire isolé. Cette séparation offre une protection forte : un processus d…"
   },
   {
     "type": "heading",
     "moduleId": "archi-systemes",
     "href": "/modules/archi-systemes/processus-threads#ordonnancement",
     "title": "Ordonnancement",
-    "snippet": "- Préemptif vs coopératif; politiques RR, priorité, multi‑niveau; affinités CPU pour la localité de cache."
+    "snippet": "L'ordonnanceur du système d'exploitation décide quel thread ou processus s'exécute sur chaque cœur de processeur et pour combien de temps. Les politiques d'ordonnancement se div…"
   },
   {
     "type": "heading",
     "moduleId": "archi-systemes",
     "href": "/modules/archi-systemes/processus-threads#synchronisation",
     "title": "Synchronisation",
-    "snippet": "- Mutex, sémaphores, barrières; sections critiques et invariants."
+    "snippet": "Lorsque plusieurs threads accèdent à des données partagées, il est crucial de synchroniser leurs accès pour préserver la cohérence des données. Les primitives de synchronisation…"
   },
   {
     "type": "heading",
     "moduleId": "archi-systemes",
     "href": "/modules/archi-systemes/processus-threads#piges",
     "title": "Pièges",
-    "snippet": "- Deadlocks (attente circulaire), conditions de course, inversion de priorité."
+    "snippet": "La programmation concurrente expose à plusieurs pièges classiques. Les deadlocks (interblocages) surviennent lorsque des threads s'attendent mutuellement de manière circulaire, …"
   },
   {
     "type": "heading",
     "moduleId": "archi-systemes",
     "href": "/modules/archi-systemes/processus-threads#quiz",
     "title": "Quiz",
-    "snippet": "question=\"Laquelle n’est PAS une condition nécessaire à un interblocage (Coffman) ?\""
+    "snippet": "question=\"Laquelle n'est PAS une condition nécessaire à un interblocage (Coffman) ?\""
   },
   {
     "type": "heading",
@@ -2867,35 +2867,35 @@
     "moduleId": "bases-sql",
     "href": "/modules/bases-sql/modelisation#objectifs",
     "title": "Objectifs",
-    "snippet": "- Partir d’un domaine et obtenir un schéma cohérent et évolutif."
+    "snippet": "L'objectif de la modélisation relationnelle est de partir d'un domaine métier pour aboutir à un schéma de données cohérent et évolutif. Cette approche nécessite d'identifier les…"
   },
   {
     "type": "heading",
     "moduleId": "bases-sql",
     "href": "/modules/bases-sql/modelisation#dmarche",
     "title": "Démarche",
-    "snippet": "1. Recueillir les règles métier et cas d’usage."
+    "snippet": "La modélisation suit généralement trois étapes principales. Premièrement, recueillez les règles métier et les cas d'usage pour comprendre le domaine. Deuxièmement, créez un diag…"
   },
   {
     "type": "heading",
     "moduleId": "bases-sql",
     "href": "/modules/bases-sql/modelisation#exemples",
     "title": "Exemples",
-    "snippet": "Relation N‑N (tags): table d’association `post_tags(post_id, tag_id)` avec PK composite."
+    "snippet": "Voici un exemple simple de modélisation pour un système de blog avec utilisateurs et articles :"
   },
   {
     "type": "heading",
     "moduleId": "bases-sql",
     "href": "/modules/bases-sql/modelisation#normalisation-rappel",
     "title": "Normalisation (rappel)",
-    "snippet": "- 1NF: valeurs atomiques, pas de listes dans les colonnes."
+    "snippet": "La normalisation vise à éliminer les redondances et les anomalies de mise à jour. La première forme normale (1NF) exige que toutes les valeurs soient atomiques, sans listes imbr…"
   },
   {
     "type": "heading",
     "moduleId": "bases-sql",
     "href": "/modules/bases-sql/modelisation#compromis",
     "title": "Compromis",
-    "snippet": "- Dénormaliser pour la lecture (caches, vues matérialisées) si mesuré et justifié."
+    "snippet": "Bien que la normalisation soit généralement souhaitable, il existe des cas où une dénormalisation contrôlée améliore les performances de lecture. Cette approche peut inclure l'u…"
   },
   {
     "type": "heading",
